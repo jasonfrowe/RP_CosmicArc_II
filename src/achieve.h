@@ -13,7 +13,7 @@ typedef enum {
     ACH_NEXT  /* R1: wrap to Sector */
 } ach_action_t;
 
-extern const char *const ACH_NAMES[16];
+extern const char ACH_NAMES[16][10]; /* in the map's overlay */
 
 void         achieve_enter(void);
 ach_action_t achieve_update(void);

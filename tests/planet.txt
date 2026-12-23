@@ -1,0 +1,27 @@
+# QUICK PLANET RUN: launch the shuttle, fly, use the beam, leave.
+run 20
+tap w 5
+tap z 120
+expect g_mode 5
+shot "{out}/orbit.png"
+press s
+run 80
+release s
+expect shu_st 2
+press d
+run 60
+release d
+press z
+run 60
+shot "{out}/beam.png"
+release z
+moves player 40 40
+# the Ark lost over a planet: another overlay's escape pod
+poke p_timer 2 0
+poke p_state 4
+run 30
+expect g_mode 6
+run 100
+shot "{out}/pod.png"
+tap z 30
+expect g_mode 0

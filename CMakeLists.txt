@@ -55,8 +55,30 @@ foreach(track Title Map Space Pirates Planet)
     rp6502_asset(RP_CosmicArc_II ${track}.vgm music/${track}.vgm)
 endforeach()
 
+# Each mode's code: overlays (src/overlay.ld), cut out of the linked program
+# as ROM:code<X>.bin and loaded when the mode starts. Relocations stay in the
+# .elf for ovlcheck.py, which stops the build if one overlay uses another.
+target_link_options(RP_CosmicArc_II PRIVATE -T ${CMAKE_CURRENT_SOURCE_DIR}/src/overlay.ld -Wl,--emit-relocs)
+set_property(TARGET RP_CosmicArc_II APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/overlay.ld)
+add_custom_command(TARGET RP_CosmicArc_II POST_BUILD
+    COMMAND ${ART_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/ovlcheck.py $<TARGET_FILE:RP_CosmicArc_II>.elf
+    VERBATIM
+)
+foreach(n T M D S P)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/code${n}.bin)
+    add_custom_command(TARGET RP_CosmicArc_II POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary --only-section=.ovl${n} $<TARGET_FILE:RP_CosmicArc_II>.elf ${out}
+        BYPRODUCTS ${out}
+        VERBATIM
+    )
+    rp6502_byproduct(RP_CosmicArc_II code${n}.bin ${out})
+endforeach()
+
 rp6502_executable(RP_CosmicArc_II DATA default RESET default)
-rp6502_web(RP_CosmicArc_II)
+# db: without one, the web player keeps no saves.
+rp6502_web(RP_CosmicArc_II CONFIG [[
+    db: 'RP_CosmicArc_II',
+]])
 
 target_include_directories(RP_CosmicArc_II PRIVATE src)
 target_compile_options(RP_CosmicArc_II PRIVATE -Oz -fno-unroll-loops -Wall -Wextra)
@@ -66,15 +88,20 @@ target_sources(RP_CosmicArc_II PRIVATE
     src/main.c
     src/achieve.c
     src/galaxy.c
+    src/galgen.c
     src/input.c
+    src/map.c
     src/math_fixed.c
     src/music.c
     src/opl.c
+    src/overlay.c
     src/planet.c
     src/port.c
     src/save.c
+    src/saveload.c
     src/sfx.c
     src/space.c
+    src/title.c
     src/vgm.c
     src/video.c
 )

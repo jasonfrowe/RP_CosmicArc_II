@@ -1,4 +1,5 @@
 #include <string.h>
+#include "galaxy.h"
 #include "game.h"
 #include "input.h"
 #include "math_fixed.h"
@@ -7,6 +8,9 @@
 #include "space.h"
 #include "video.h"
 #include "xram.h"
+
+/* The biggest overlay, so its strings may as well stay resident: no T() here. */
+#pragma clang section text=".ovlS.text" rodata=".ovlS.rodata"
 
 /* ------------------------------------------------------------------ */
 /* Arena & Balance Constants (320x240 square pixels, 12.4 fixed point)*/
@@ -183,9 +187,10 @@ static uint8_t  ft_drain_tm;
 static uint16_t ft_rebuild_tm;
 static uint8_t  tu_cool;
 
-/* 8-direction unit vectors (0=Up, clockwise) */
-static const int8_t  dir_dx[8] = {  0,  1,  1,  1,  0, -1, -1, -1 };
-static const int8_t  dir_dy[8] = { -1, -1,  0,  1,  1,  1,  0, -1 };
+/* 8 directions (0=Up, clockwise). The unit vectors are the galaxy's: the linker merges equal
+ * tables, and could leave the only copy in this overlay. */
+#define dir_dx gdx
+#define dir_dy gdy
 static const uint8_t dir_ang[8] = { 192, 224, 0, 32, 64, 96, 128, 160 };
 
 /* Spawn coords for each of the 8 lanes */
@@ -437,7 +442,7 @@ static void space_hud_draw(void)
 /* Public Entry                                                       */
 /* ------------------------------------------------------------------ */
 
-void space_enter(uint8_t wave, bool quick_mode)
+__attribute__((noinline)) void space_enter(uint8_t wave, bool quick_mode)
 {
     memset(g_arena, 0, sizeof(g_arena));
     memset(pirates, 0, sizeof(pirates));
@@ -1108,7 +1113,7 @@ static void space_render(void)
 /* Main Space Frame                                                   */
 /* ------------------------------------------------------------------ */
 
-space_result_t space_update(void)
+__attribute__((noinline)) space_result_t space_update(void)
 {
     video_twinkle_stars(g_frame);
 
@@ -1191,7 +1196,7 @@ space_result_t space_update(void)
 static uint16_t esc_timer;
 static int16_t  esc_x, esc_y;
 
-void escape_enter(void)
+__attribute__((noinline)) void escape_enter(void)
 {
     esc_timer = 0;
     esc_x = ARK_CX;
@@ -1204,7 +1209,7 @@ void escape_enter(void)
     ach_set(ACH_LIFEBOAT);
 }
 
-bool escape_update(void)
+__attribute__((noinline)) bool escape_update(void)
 {
     video_twinkle_stars(g_frame);
     esc_timer++;

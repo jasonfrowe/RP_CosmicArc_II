@@ -19,7 +19,7 @@ A full port of **Cosmic Arc II** (originally built for the Atari 7800 + AstroCar
 - **Planetary Extraction**: Smooth hardware-scrolled 1024-pixel wrapping worlds across 6 palettes (`VERDA`, `RUBRA`, `GLACI`, `UMBRA`, `ARENA`, `TOXIS`), Ark docking tunnel, shimmering tractor beam, 6 alien creature species with reactive AI, heavy ore crates, synchronized sweeping tower defense guns with screen-wide pulses, the 45-second meteor storm with docked Ark laser defense, and live 16-cell Planet Scanner.
 - **Starports & Economy**: Tabbed menus for Commodities (dynamic stock & tier pricing + Relic rumours), Bio-Bounty (sell specimens or keep 2/2 pairs for the Ark manifest), Shipyard (energy recharge, hull upgrades up to 200, cargo holds 10/15/20), and Safe Space Bank (savings survive Ark loss).
 - **Escape Pod & 16 Achievements**: Losing the Ark launches the emergency escape pod back to Sector 1 (keeping bank savings, star chart, and achievements). Track 16 achievements on the 4×4 Achievements screen.
-- **3-Slot Persistence**: Automatic save on docking at any starport to `SAVE:ca2_s0.dat` .. `ca2_s2.dat`.
+- **3-Slot Persistence**: The voyage is saved as you play, to `SAVE:ca2_s0.dat` .. `ca2_s2.dat`. Voyages from 1.0 still load, and are converted: 1.0 can't read them afterwards, so keep a copy of the `.sav` if you want to go back.
 - **OPL2 FM Audio**: 5 looping streamed VGM music tracks (`Title`, `Map`, `Space`, `Pirates`, `Planet`) on channels 0–5 plus 16 priority-managed FM sound effects on channels 7–8.
 - **No MathUnit Required**: Software fixed-point trig, octant `atan2`, fast `hypot`, and 32-bit xorshift RNG in `src/math_fixed.c` running natively on the 8 MHz 65C02.
 
@@ -55,9 +55,13 @@ cmake --build --preset llvm-mos/Release
 build/llvm-mos/release/RP_CosmicArc_II/rp6502-emu \
     build/llvm-mos/release/RP_CosmicArc_II/RP_CosmicArc_II.rp6502
 
-# Run automated headless playtest & save/continue check
-python3 tools/playtest.py
+# Run the tests, headless
+python3 tests/run.py
 ```
+
+The game is bigger than the 6502's memory. Each mode (title, map, starport, deep space, planet) is an overlay: they
+share one stretch of RAM, and each is loaded from the ROM as its mode starts. `src/overlay.ld` lays them out, and
+`tools/ovlcheck.py` stops the build if one uses another.
 
 ### Regenerating Art & Audio (optional)
 

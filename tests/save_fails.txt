@@ -1,0 +1,21 @@
+# A save that can't be written says so, on the map and in port.
+save voyages_1x.sav
+run 20
+tap s 5
+tap z 20
+tap z 25
+poke voy.sector 0
+tap q 15
+tap x 15
+poke save_new_path+5 0x2A
+tap z 25
+expect g_mode 2
+expect save_failed 1
+shot "{out}/port.png"
+tap x 25
+expect g_mode 1
+shot "{out}/map.png"
+# and stops saying so when one works
+poke save_new_path+5 0x63
+tap z 25
+expect save_failed 0

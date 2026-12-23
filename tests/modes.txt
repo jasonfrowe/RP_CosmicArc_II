@@ -1,0 +1,68 @@
+# Every mode, so every overlay, in and out, with its controls, music and save.
+save voyages_1x.sav
+run 20
+expect g_mode 0
+moves player 40 40
+tap s 5
+tap z 20
+tap z 25
+expect g_mode 1
+# the map's pages, and the achievements
+tap e 15
+expect mv_mode 1
+shot "{out}/chart.png"
+tap e 15
+expect mv_mode 2
+shot "{out}/closeup.png"
+tap e 15
+expect g_mode 3
+shot "{out}/achieve.png"
+tap d 5
+tap s 5
+expect ac_sel 5
+tap e 15
+expect g_mode 1
+expect mv_mode 0
+tap q 15
+expect g_mode 3
+tap q 15
+expect mv_mode 2
+tap x 15
+expect mv_mode 0
+# into port: put the Ark at home, and come back to the map
+poke voy.sector 0
+tap q 15
+tap x 15
+shot "{out}/sector.png"
+tap z 25
+expect g_mode 2
+shot "{out}/port.png"
+poke voy.credits 0x10 0x27 0 0
+tap e 10
+expect pt_tab 1
+tap e 10
+tap s 5
+tap z 10
+expect voy.u_hull 1
+shot "{out}/yard.png"
+tap e 10
+expect pt_tab 3
+tap z 10
+expect voy.bank 100 0 0 0
+shot "{out}/bank.png"
+tap x 25
+expect g_mode 1
+# back to the title, and in again: the upgrade was saved
+tap p 5
+tap z 25
+expect g_mode 0
+shot "{out}/title.png"
+moves player 40 40
+# the cursor is still on CONTINUE
+tap z 20
+shot "{out}/slots.png"
+tap z 25
+expect g_mode 1
+expect voy.u_hull 1
+expect voy.bank 100 0 0 0
+expect voy.sector 0

@@ -1,0 +1,51 @@
+# Cosmic Arc II: Picocomputer 6502 (RP6502) port (llvm-mos, C)
+
+A port of the Atari 7800 game, whose repo is `~/Software/Atari7800/Cosmic_Arc_II_7800`: its CLAUDE.md, `docs/QUESTS.md`
+and `docs/STORY.md` say how 2.0 plays. `docs/PORT_2.0.md` is the checklist for bringing this port up to 2.0: tick it as
+things land. HANDOFF.md has the current state. The sister game `../MegaGammaForce` is the model for overlays, saves and tests.
+
+## Build / run
+- `cmake --preset llvm-mos/Release`, then `cmake --build --preset llvm-mos/Release -j8` →
+  `build/llvm-mos/release/RP_CosmicArc_II/` (`.rp6502`, `.elf`, `.sym`, `rp6502-emu`). llvm-mos is in
+  `~/.rp6502/llvm-mos/bin`. New source files go in `target_sources` in CMakeLists.txt.
+- **The `.sav` beside the ROM is the player's own voyages.** Give every emulator run its own `--save-file`
+  (`run.py` and `playtest.py` do).
+- Every push to `main` builds and publishes https://jasonfrowe.github.io/RP_CosmicArc_II/RP_CosmicArc_II/. 2.0's work is
+  on the branch `v2.0`; merge only when the user says so.
+- Hardware and OS docs: https://picocomputer.github.io/ (`vga`, `ria`, `api`, `port` for saves, `emu`, `sdk`).
+
+## Test
+- `python3 tests/run.py` (a few seconds): before every commit to the game. All must pass. A new feature or a fixed bug
+  gets a test: `tests/<name>.txt`, whose commands are explained at the top of run.py; saves are tested in
+  `tests/saves.py`. Look at the pictures too (`--out DIR`).
+- `python3 tools/playtest.py SCRIPT.txt [--out DIR]` for one look.
+- The title remembers its cursor, and the map builds its menu on entry: after poking `voy.sector`, leave the map
+  (to the achievements, say) and come back.
+- `tests/voyages_1x.sav` was made by 1.0 itself. Never regenerate it with a newer build.
+
+## Memory: overlays
+- The build prints what's left, from `tools/ovlcheck.py`. Under 1 KB for the stack fails the link.
+- One slot (`src/overlay.ld`) holds the running mode's code and constants: **T** title, slot picker, `saveload.c` and the
+  galaxy generator; **M** map and achievements; **D** starport; **S** deep space and the escape pod; **P** planet.
+  Only `set_mode()` in main.c loads one.
+- **An overlay may use itself and the resident code, never another overlay.** What two modes need is resident: `galaxy.c`,
+  `save.c`, `video.c`, `main.c`'s `voy_*` and `ach_*`. Entry points are `__attribute__((noinline))` and listed in
+  `ovlcheck.py`, which stops the build on any other use.
+- **Equal constant tables get merged, even across overlays**, and the one copy left may be in the wrong one.
+  `ovlcheck.py` catches it; the fix is one resident table that both use (`gdx`, `gdy`).
+- Variables stay resident. So do string literals: write `T("...")` (overlay.h) to put one in the overlay, or a
+  `static const char x[N][M]` for a table (count the NUL: the compiler doesn't warn). In S, the biggest, it gains nothing.
+- **Never give `music_play()` a string from an overlay**: it keeps the pointer.
+
+## Saves (`src/save.h`)
+- Three slots, `SAVE:ca2_s<N>.dat`: a header (mark, version, size, checksum), then `voyage_t`. Written as `.new`, then
+  renamed over the old.
+- **Add fields to `voyage_t` only at its end**, raise `SAVE_VERSION`, set them for older voyages in `upgrade()`
+  (saveload.c), and add a save of the version before to the tests.
+- **Only the galaxy's seed is saved.** Never change what an existing `GX_GEN_*` makes from a seed: add a new generator,
+  and point `GX_GEN_NEW` at it. `tests/galaxies_1x.json` holds 1.0's to that.
+
+## Conventions
+- Gamepad first: A, B, X, L1, R1, START. Text screens are 40 x 30 characters.
+- `src/gen/`, `images/` and `music/` come from `tools/gen_*.py`; look for hand edits before running one again.
+- Comments say why, briefly. Keep README.md, the manual, HANDOFF.md and `docs/PORT_2.0.md` in step with behaviour.

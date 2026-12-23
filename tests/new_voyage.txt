@@ -1,0 +1,26 @@
+# A new voyage in an empty save, one warp, and it's there after going back to the title.
+run 20
+tap z 10
+expect slot_info 0
+tap z 25
+expect g_mode 1
+expect voy.sector 0
+expect voy.stardate 1 0
+expect voy.credits 200 0 0 0
+expect voy.galaxy_gen 1
+expect save_failed 0
+shot "{out}/sector.png"
+tap s 5
+tap z 20
+expect voy.stardate 2 0
+expect voy.sector 1
+tap p 5
+tap z 25
+expect g_mode 0
+tap s 5
+tap z 20
+expect slot_info 1 1 2 0
+tap z 25
+expect g_mode 1
+expect voy.stardate 2 0
+expect voy.sector 1

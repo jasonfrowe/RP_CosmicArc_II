@@ -1,0 +1,19 @@
+# On a voyage, from the map to a planet, an encounter, the pod and home, saved.
+save voyages_1x.sav
+run 20
+tap s 5
+tap z 20
+tap z 25
+expect g_mode 1
+# the voyage was saved at a planet
+tap z 90
+expect g_mode 5
+poke p_timer 2 0
+poke p_state 4
+run 130
+expect g_mode 6
+tap z 30
+expect g_mode 1
+expect voy.sector 0
+expect save_failed 0
+shot "{out}/home.png"

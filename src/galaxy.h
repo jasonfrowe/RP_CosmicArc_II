@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "game.h"
 
 typedef enum {
     MAP_STAY = 0,
@@ -15,18 +16,29 @@ typedef enum {
     MAP_GO_TITLE    /* Return to title screen */
 } map_action_t;
 
+/* The 8 compass directions, clockwise from north */
+extern const int8_t gdx[8], gdy[8];
+
+static inline uint8_t sec_tier(uint8_t s) { return (uint8_t)((g_gx.info[s] >> 6) & 3u); }
+static inline uint8_t sec_type(uint8_t s) { return (uint8_t)(g_gx.info[s] & 3u); }
+static inline uint8_t sec_sub(uint8_t s) { return (uint8_t)((g_gx.info[s] >> 2) & 7u); }
+
 extern uint8_t map_enc_wave;
 extern uint8_t map_dest_sector;
 
-void    galaxy_generate(uint32_t seed);
-void    galaxy_init_voyage_stocks(void);
 uint8_t galaxy_planet_level(uint8_t sec);
 uint8_t galaxy_planet_pop(uint8_t sec);
 uint8_t galaxy_port_index(uint8_t sec);
 bool    galaxy_roll_encounter(uint8_t sec);
 void    galaxy_visit(uint8_t sec);
-void    galaxy_step_turn(void);
+int8_t  sector_at_cell(uint8_t x, uint8_t y);
+int8_t  neighbor_sector(uint8_t s, uint8_t d);
 
+/* galgen.c, in the title's overlay */
+void    galaxy_generate(uint32_t seed, uint8_t gen); /* gen: voyage_t's galaxy_gen */
+void    galaxy_init_voyage_stocks(void);
+
+/* map.c, in the map's overlay */
 void         galaxy_draw_tabs(uint8_t active);
 void         map_enter(void);
 void         map_enter_tab(uint8_t tab); /* 0=Sector, 1=Chart, 2=Close-Up */

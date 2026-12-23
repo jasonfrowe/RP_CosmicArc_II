@@ -49,6 +49,10 @@ typedef enum {
 #define EN_TOP        200
 #define EN_UPS_MAX    20
 
+/* Galaxy generators (voyage_t's galaxy_gen). A saved voyage keeps the one that made it. */
+#define GX_GEN_1X     1 /* 1.0's */
+#define GX_GEN_NEW    GX_GEN_1X /* what a new voyage gets */
+
 /* Achievement bit indices (16 total) */
 #define ACH_PAIRS     0
 #define ACH_SURVEY    1
@@ -69,11 +73,12 @@ typedef enum {
 #define ACH_COUNT     16
 
 /* ------------------------------------------------------------------ */
-/* Persistent Voyage State (saved to SAVE:slotN.dat)                  */
+/* Persistent Voyage State (saved to SAVE:ca2_s<N>.dat: see save.h)   */
+/* New fields go at the end, or old voyages load wrong.               */
 /* ------------------------------------------------------------------ */
 
 typedef struct {
-    uint32_t magic;       /* 'CA2S' */
+    uint32_t magic;       /* 1.0's mark, 'CA2S'. Unused: save.c has its own header */
     uint32_t seed;        /* Galaxy RNG seed */
     uint8_t  sector;      /* Current sector 0..63 (displayed 1..64) */
     uint16_t stardate;    /* Turns / jumps elapsed */
@@ -99,6 +104,8 @@ typedef struct {
     uint8_t  relic_state; /* 0=on planet, 1=aboard Ark, 2=delivered */
     uint8_t  tick_port;   /* Jump counter for port restock */
     uint8_t  tick_planet; /* Jump counter for planet repop */
+    /* 1.0's voyages end here */
+    uint8_t  galaxy_gen;  /* GX_GEN_*: which generator made the galaxy */
 } voyage_t;
 
 /* Rebuilt from voyage.seed on New Game / Continue */
@@ -124,7 +131,6 @@ uint8_t  voy_hull_max(void);
 uint8_t  voy_holds_max(void);
 uint8_t  voy_holds_used(void);
 bool     voy_has_hold_room(void);
-void     voy_new(uint32_t seed);
 void     ach_set(uint8_t id);
 void     ach_check_all(void);
 

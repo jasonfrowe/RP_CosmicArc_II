@@ -2,17 +2,20 @@
 #include "galaxy.h"
 #include "game.h"
 #include "input.h"
+#include "overlay.h"
 #include "sfx.h"
 #include "video.h"
 
-const char *const ACH_NAMES[ACH_COUNT] = {
+#pragma clang section text=".ovlM.text" rodata=".ovlM.rodata"
+
+const char ACH_NAMES[ACH_COUNT][10] = {
     "PAIRS",     "SURVEY",   "ACE",      "CHARTED",
     "TYCOON",    "REFIT",    "RELIC",    "UNTOUCHED",
     "SWEEP",     "STORMS",   "FAR SHORE","DEEP RAID",
     "MERCHANT",  "BANKER",   "LOADED",   "LIFEBOAT"
 };
 
-static const char *const ACH_DESC[ACH_COUNT] = {
+static const char ACH_DESC[ACH_COUNT][40] = {
     "KEEP A PAIR (2/2) OF ALL 6 SPECIES",
     "KEEP 1 OF EACH SPECIES BY STARDATE 150",
     "DESTROY 50 PIRATES IN DEEP SPACE",
@@ -66,29 +69,29 @@ static void achieve_draw_desc(void)
 
     bool has = (g_voy.ach_bits & (uint16_t)(1u << ac_sel)) != 0;
     txt_str(2, 22, ACH_NAMES[ac_sel], C_GOLD, C_PANEL);
-    txt_str(15, 22, has ? "[EARNED]" : "[LOCKED]", has ? C_GREEN : C_DIM, C_PANEL);
+    txt_str(15, 22, has ? T("[EARNED]") : T("[LOCKED]"), has ? C_GREEN : C_DIM, C_PANEL);
     txt_str(1, 24, ACH_DESC[ac_sel], C_WHITE, C_PANEL);
 
     if (ac_sel == ACH_ACE) {
-        txt_str(2, 26, "PIRATES DESTROYED: ", C_GREY, C_PANEL);
+        txt_str(2, 26, T("PIRATES DESTROYED: "), C_GREY, C_PANEL);
         txt_num(21, 26, g_voy.kills, 3, C_CYAN, C_PANEL);
-        txt_str(24, 26, "/50", C_GREY, C_PANEL);
+        txt_str(24, 26, T("/50"), C_GREY, C_PANEL);
     } else if (ac_sel == ACH_CHARTED) {
         uint8_t v = 0;
         for (uint8_t i = 0; i < GX_SECTORS; i++) if (g_voy.visited[i] & 1u) v++;
-        txt_str(2, 26, "SECTORS VISITED: ", C_GREY, C_PANEL);
+        txt_str(2, 26, T("SECTORS VISITED: "), C_GREY, C_PANEL);
         txt_num(19, 26, v, 2, C_CYAN, C_PANEL);
-        txt_str(21, 26, "/64", C_GREY, C_PANEL);
+        txt_str(21, 26, T("/64"), C_GREY, C_PANEL);
     } else if (ac_sel == ACH_MERCHANT) {
-        txt_str(2, 26, "GOODS SOLD: ", C_GREY, C_PANEL);
+        txt_str(2, 26, T("GOODS SOLD: "), C_GREY, C_PANEL);
         txt_num(14, 26, g_voy.sold_goods, 3, C_CYAN, C_PANEL);
-        txt_str(17, 26, "/50", C_GREY, C_PANEL);
+        txt_str(17, 26, T("/50"), C_GREY, C_PANEL);
     } else if (ac_sel == ACH_STORMS) {
-        txt_str(2, 26, "STORM ROCKS SHOT: ", C_GREY, C_PANEL);
+        txt_str(2, 26, T("STORM ROCKS SHOT: "), C_GREY, C_PANEL);
         txt_num(20, 26, g_voy.storms, 2, C_CYAN, C_PANEL);
-        txt_str(22, 26, "/5", C_GREY, C_PANEL);
+        txt_str(22, 26, T("/5"), C_GREY, C_PANEL);
     } else if (ac_sel == ACH_PAIRS || ac_sel == ACH_SURVEY) {
-        txt_str(2, 26, "PAIRS (OUT OF 2): ", C_GREY, C_PANEL);
+        txt_str(2, 26, T("PAIRS (OUT OF 2): "), C_GREY, C_PANEL);
         for (uint8_t i = 0; i < NUM_SPECIES; i++) {
             txt_put((uint8_t)(20 + i * 3), 26, (uint8_t)('0' + g_voy.keep[i]),
                     g_voy.keep[i] >= 2 ? C_GREEN : (g_voy.keep[i] ? C_GOLD : C_DIM), C_PANEL);
@@ -109,21 +112,21 @@ static void achieve_draw(void)
         achieve_draw_card(i);
 
     txt_box(0, 21, 40, 7, C_CYAN, C_PANEL);
-    txt_str(26, 21, " EARNED ", C_GREY, C_PANEL);
+    txt_str(26, 21, T(" EARNED "), C_GREY, C_PANEL);
     txt_num(34, 21, earned_cnt, 2, C_GREEN, C_PANEL);
-    txt_str(36, 21, "/16", C_GREY, C_PANEL);
+    txt_str(36, 21, T("/16"), C_GREY, C_PANEL);
     achieve_draw_desc();
-    txt_center(29, "D-PAD:SELECT   B:BACK   L1/R1:PAGES", C_DIM, C_TRANS);
+    txt_center(29, T("D-PAD:SELECT   B:BACK   L1/R1:PAGES"), C_DIM, C_TRANS);
 }
 
-void achieve_enter(void)
+__attribute__((noinline)) void achieve_enter(void)
 {
     ach_check_all();
     video_set_mode(VID_MODE_MENU, 0);
     achieve_draw();
 }
 
-ach_action_t achieve_update(void)
+__attribute__((noinline)) ach_action_t achieve_update(void)
 {
     video_twinkle_stars(g_frame);
     uint8_t old = ac_sel;

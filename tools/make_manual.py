@@ -182,7 +182,7 @@ def run_emu(script, save_dir=None, seed=42):
         path = f.name
     cmd = [str(EMU), str(ROM), "--mute", "--memseed", str(seed), "--script", path]
     if save_dir:
-        cmd += ["--save-dir", str(save_dir)]
+        cmd += ["--save-file", str(Path(save_dir) / "voyages.sav")]
     subprocess.run(cmd, check=True)
 
 

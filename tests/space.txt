@@ -1,0 +1,27 @@
+# QUICK DEEP SPACE: fight, launch the fighter, lose the Ark, and come home in the escape pod.
+run 20
+tap s 5
+tap s 5
+tap z 60
+expect g_mode 4
+press left
+press z
+run 200
+shot "{out}/space.png"
+release z
+release left
+tap x 60
+shot "{out}/fighter.png"
+moves player 40 40
+run 300
+expect lag_frames+1 0
+poke voy.energy 0
+poke s_state 5
+poke s_timer 2
+run 30
+expect g_mode 6
+run 100
+shot "{out}/pod.png"
+tap z 30
+expect g_mode 0
+moves player 40 40

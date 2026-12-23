@@ -4,10 +4,13 @@
 #include "input.h"
 #include "math_fixed.h"
 #include "music.h"
+#include "overlay.h"
 #include "planet.h"
 #include "sfx.h"
 #include "video.h"
 #include "xram.h"
+
+#pragma clang section text=".ovlP.text" rodata=".ovlP.rodata"
 
 /* ------------------------------------------------------------------ */
 /* World & Mechanics Constants (1024px wrapping world, 320x240 view)  */
@@ -228,7 +231,7 @@ static void planet_ark_damage(uint8_t dmg)
         p_state = PS_LOST;
         p_timer = 40;
         sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
-        msg_center(1, "ARK DESTROYED!", C_RED);
+        msg_center(1, T("ARK DESTROYED!"), C_RED);
     } else {
         g_voy.energy -= dmg;
     }
@@ -260,7 +263,7 @@ static void kill_shuttle(void)
     shu_rebuild_tm = 150;
     shu_beaming = false;
     sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
-    msg_flash("SHUTTLE DESTROYED!", C_RED, 75);
+    msg_flash(T("SHUTTLE DESTROYED!"), C_RED, 75);
     planet_ark_damage(12);
 }
 
@@ -279,19 +282,19 @@ static void deliver_cargo(void)
         if (p_sector < GX_SECTORS && g_voy.planet_miss[p_sector] < PL_POP_MAX)
             g_voy.planet_miss[p_sector]++;
         sfx_player(SFX_PICKUP, SFX_PRI_EVENT);
-        msg_flash("SPECIMEN DELIVERED +12 EN", C_GREEN, 60);
+        msg_flash(T("SPECIMEN DELIVERED +12 EN"), C_GREEN, 60);
     } else if (shu_cargo == CARGO_ORE) {
         crates[shu_cargo_idx].active = 0;
         uint8_t room = (uint8_t)(voy_holds_max() - voy_holds_used());
         uint8_t add = (room < 5) ? room : 5;
         g_voy.ore += add;
         sfx_player(SFX_PICKUP, SFX_PRI_EVENT);
-        msg_flash("ORE CRATE STORED", C_GOLD, 60);
+        msg_flash(T("ORE CRATE STORED"), C_GOLD, 60);
     } else if (shu_cargo == CARGO_RELIC) {
         crates[shu_cargo_idx].active = 0;
         g_voy.relic_state = 1;
         sfx_player(SFX_FANFARE, SFX_PRI_TOP);
-        msg_flash("RELIC ABOARD! RETURN TO PORT", C_MAGENTA, 90);
+        msg_flash(T("RELIC ABOARD! RETURN TO PORT"), C_MAGENTA, 90);
     }
     shu_cargo = CARGO_NONE;
     ach_check_all();
@@ -301,7 +304,7 @@ static void deliver_cargo(void)
         p_timer = 75;
         if (!p_shuttle_lost) ach_set(ACH_SWEEP);
         sfx_player(SFX_FANFARE, SFX_PRI_TOP);
-        msg_center(1, "ALL SPECIMENS CAPTURED!", C_GREEN);
+        msg_center(1, T("ALL SPECIMENS CAPTURED!"), C_GREEN);
     }
 }
 
@@ -316,12 +319,12 @@ static void planet_hud_draw(void)
     };
 
     /* Row 0: Credits | World + Level | Graphical Creature Icons | Storm Status */
-    hud_top_str(1, 0, "$", C_GOLD);
+    hud_top_str(1, 0, T("$"), C_GOLD);
     hud_top_num(2, 0, g_voy.credits, 5, C_WHITE);
     hud_top_tile(8, 0, HT_DIV);
 
     hud_top_str(9, 0, WORLD_NAMES[p_world], world_col[p_world]);
-    hud_top_str(15, 0, "L", C_GREY);
+    hud_top_str(15, 0, T("L"), C_GREY);
     hud_top_num(16, 0, p_level, 1, C_WHITE);
     hud_top_tile(18, 0, HT_DIV);
 
@@ -333,14 +336,14 @@ static void planet_hud_draw(void)
     hud_top_tile(29, 0, HT_DIV);
 
     if (storm_phase == 0) {
-        hud_top_str(30, 0, " ORBIT OK", C_TEAL);
+        hud_top_str(30, 0, T(" ORBIT OK"), C_TEAL);
     } else {
-        hud_top_str(30, 0, "STORM!!  ", (g_frame & 8u) ? C_RED : C_GOLD);
+        hud_top_str(30, 0, T("STORM!!  "), (g_frame & 8u) ? C_RED : C_GOLD);
     }
 
     /* Row 1: Custom 4bpp Pixel-Art 24-cell Planetary Radar (composed then written in-place) */
     uint8_t sc0 = 8;
-    hud_top_str(1, 1, "RADAR", C_CYAN);
+    hud_top_str(1, 1, T("RADAR"), C_CYAN);
     hud_top_tile(sc0 - 1, 1, HT_RAD_L);
     hud_top_tile(sc0 + 24, 1, HT_RAD_R);
     uint8_t *rad = g_arena + 224;
@@ -381,21 +384,21 @@ static void planet_hud_draw(void)
     hud_bot_tile(13, 0, HT_DIV);
 
     hud_bot_tile(14, 0, HT_ICO_SAUCER);
-    hud_bot_str(16, 0, "           ", C_WHITE);
+    hud_bot_str(16, 0, T("           "), C_WHITE);
     if (shu_st == SHU_DEAD)
-        hud_bot_str(16, 0, "REBUILDING", (g_frame & 8u) ? C_RED : C_ORANGE);
+        hud_bot_str(16, 0, T("REBUILDING"), (g_frame & 8u) ? C_RED : C_ORANGE);
     else if (shu_cargo == CARGO_CREATURE)
         hud_bot_str(16, 0, SPECIES_NAMES[creatures[shu_cargo_idx].species], C_GREEN);
     else if (shu_cargo == CARGO_ORE)
-        hud_bot_str(16, 0, "ORE CRATE", C_GOLD);
+        hud_bot_str(16, 0, T("ORE CRATE"), C_GOLD);
     else if (shu_cargo == CARGO_RELIC)
-        hud_bot_str(16, 0, "RELIC!", (g_frame & 4u) ? C_MAGENTA : C_WHITE);
+        hud_bot_str(16, 0, T("RELIC!"), (g_frame & 4u) ? C_MAGENTA : C_WHITE);
     else
-        hud_bot_str(16, 0, "EMPTY", C_GREY);
+        hud_bot_str(16, 0, T("EMPTY"), C_GREY);
 
     hud_bot_tile(28, 0, HT_DIV);
     hud_bot_tile(29, 0, HT_ICO_CRATE);
-    hud_bot_str(31, 0, "HLD", C_GOLD);
+    hud_bot_str(31, 0, T("HLD"), C_GOLD);
     hud_bot_put(35, 0, (uint8_t)('0' + voy_holds_used() / 10), C_WHITE, C_TRANS);
     hud_bot_put(36, 0, (uint8_t)('0' + voy_holds_used() % 10), C_WHITE, C_TRANS);
     hud_bot_put(37, 0, '/', C_DIM, C_TRANS);
@@ -404,11 +407,11 @@ static void planet_hud_draw(void)
 
     /* Row 1: Fixed-width control hints (overwrites in-place, zero flicker) */
     if (storm_phase == 1 || storm_phase == 2) {
-        hud_bot_str(4, 1, "STORM! DOCK & FIRE [UP/LT/RT]   ", (g_frame & 8u) ? C_RED : C_GOLD);
+        hud_bot_str(4, 1, T("STORM! DOCK & FIRE [UP/LT/RT]   "), (g_frame & 8u) ? C_RED : C_GOLD);
     } else if (shu_st == SHU_DOCKED) {
-        hud_bot_str(4, 1, " [DOWN] LAUNCH   [HOLD B] LEAVE ", C_CYAN);
+        hud_bot_str(4, 1, T(" [DOWN] LAUNCH   [HOLD B] LEAVE "), C_CYAN);
     } else {
-        hud_bot_str(4, 1, "[A] BEAM   [B] DROP   [UP] DOCK ", C_GREY);
+        hud_bot_str(4, 1, T("[A] BEAM   [B] DROP   [UP] DOCK "), C_GREY);
     }
 }
 
@@ -416,7 +419,7 @@ static void planet_hud_draw(void)
 /* Public Entry                                                       */
 /* ------------------------------------------------------------------ */
 
-void planet_enter(uint8_t world_idx, uint8_t level, uint8_t pop, bool has_relic, uint8_t sector_idx)
+__attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, uint8_t pop, bool has_relic, uint8_t sector_idx)
 {
     memset(creatures, 0, sizeof(creature_t) * MAX_CREATURES);
     memset(crates, 0, sizeof(crate_t) * MAX_CRATES);
@@ -532,9 +535,9 @@ static void update_shuttle_and_beam(void)
         /* Early departure: hold X while calm */
         if (storm_phase == 0 && (in_held & IN_BTN2) && !(in_held & (IN_UP | IN_DOWN | IN_LEFT | IN_RIGHT | IN_FIRE))) {
             leave_hold++;
-            if (leave_hold == 30) msg_center(1, "LEAVING IN 3...", C_GOLD);
-            else if (leave_hold == 90) msg_center(1, "LEAVING IN 2...", C_GOLD);
-            else if (leave_hold == 150) msg_center(1, "LEAVING IN 1...", C_GOLD);
+            if (leave_hold == 30) msg_center(1, T("LEAVING IN 3..."), C_GOLD);
+            else if (leave_hold == 90) msg_center(1, T("LEAVING IN 2..."), C_GOLD);
+            else if (leave_hold == 150) msg_center(1, T("LEAVING IN 1..."), C_GOLD);
             else if (leave_hold >= 210) {
                 msg_clear();
                 p_state = PS_DEPART;
@@ -654,7 +657,7 @@ static void update_shuttle_and_beam(void)
                     int16_t dx = wrap_dx(creatures[i].wx, shu_wx);
                     if (dx >= -BEAM_HALF && dx <= BEAM_HALF && creatures[i].y > shu_y) {
                         if (!voy_has_hold_room()) {
-                            msg_flash("HOLDS FULL!", C_RED, 45);
+                            msg_flash(T("HOLDS FULL!"), C_RED, 45);
                         } else {
                             creatures[i].active = 2;
                             busy = true;
@@ -669,7 +672,7 @@ static void update_shuttle_and_beam(void)
                         int16_t dx = wrap_dx(crates[i].wx, shu_wx);
                         if (dx >= -BEAM_HALF && dx <= BEAM_HALF && crates[i].y > shu_y) {
                             if (!crates[i].is_relic && !voy_has_hold_room()) {
-                                msg_flash("HOLDS FULL!", C_RED, 45);
+                                msg_flash(T("HOLDS FULL!"), C_RED, 45);
                             } else {
                                 crates[i].active = 2;
                             }
@@ -883,7 +886,7 @@ static void update_storm(void)
             storm_delay = 10u * 60u;
             music_play("ROM:Pirates.vgm");
             sfx_enemy(SFX_KLAXON, SFX_PRI_TOP);
-            msg_flash("STORM COMING - DOCK NOW!", C_RED, 120);
+            msg_flash(T("STORM COMING - DOCK NOW!"), C_RED, 120);
         }
         return;
     }
@@ -937,7 +940,7 @@ static void update_storm(void)
                 g_voy.storms++;
                 ach_check_all();
                 sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
-                msg_center(1, "ALL CLEAR!", C_GREEN);
+                msg_center(1, T("ALL CLEAR!"), C_GREEN);
                 p_state = PS_CLEAR;
                 p_timer = 75;
                 return;
@@ -949,7 +952,7 @@ static void update_storm(void)
         int16_t rx = storm_x >> 4, ry = storm_y >> 4;
         if (rx >= 134 && rx <= 186 && ry >= ARK_ORBIT_Y && ry <= ARK_ORBIT_Y + 28) {
             storm_phase = 3;
-            msg_center(1, "ARK HIT BY STORM!", C_RED);
+            msg_center(1, T("ARK HIT BY STORM!"), C_RED);
             if (shu_st != SHU_DOCKED && shu_st != SHU_DEAD)
                 kill_shuttle();
             planet_ark_damage(16);
@@ -1098,7 +1101,7 @@ static void planet_render(void)
 /* Main Planet Frame                                                  */
 /* ------------------------------------------------------------------ */
 
-planet_result_t planet_update(void)
+__attribute__((noinline)) planet_result_t planet_update(void)
 {
     switch (p_state) {
     case PS_ARRIVE:
