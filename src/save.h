@@ -16,7 +16,7 @@
 #include "game.h"
 
 #define SAVE_SLOTS    3
-#define SAVE_VERSION  3
+#define SAVE_VERSION  4
 #define SAVE_MAGIC    0x56324143u /* 'CA2V' */
 #define SAVE_1X_MAGIC 0x53324143u /* 'CA2S' */
 #define SAVE_1X_SIZE  219

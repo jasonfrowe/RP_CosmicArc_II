@@ -15,7 +15,7 @@ import sys
 ENTRIES = {
     ".ovlT": {"title_enter", "title_update"},
     ".ovlM": {"map_enter_tab", "map_update", "achieve_enter", "achieve_update"},
-    ".ovlD": {"port_enter", "port_update"},
+    ".ovlD": {"port_opening", "port_enter", "port_update"},
     ".ovlS": {"space_enter", "space_update", "escape_enter", "escape_update"},
     ".ovlP": {"planet_enter", "planet_update"},
 }

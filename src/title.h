@@ -5,7 +5,8 @@
 
 typedef enum {
     TITLE_STAY = 0,
-    TITLE_GO_VOYAGE,    /* A voyage was started or loaded */
+    TITLE_GO_VOYAGE,    /* A voyage was loaded */
+    TITLE_GO_OPENING,   /* A new one was started: the story's opening */
     TITLE_QUICK_SPACE,
     TITLE_QUICK_PLANET
 } title_action_t;

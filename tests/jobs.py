@@ -42,12 +42,13 @@ class Voyage:
             self.ports = [s for s in range(64) if self.kind[s] == PORT]
             self.cell = {c: s for s, c in enumerate(self.gx[64:128])}
 
-    def play(self, name, script):
+    def play(self, name, script, story=12):
         from run import play
         sav = self.out / f"{name}.sav"
         shutil.copyfile(self.base, sav)
         # sector 1's port is Oma's; Juno's favour, so that nobody waits outside any port
-        return play(LOAD + PICK[0] + f"poke voy.stand+{JUNO} 14\n" + script, self.rom, self.out, sav)
+        # and the story done with, for they'd talk of it first
+        return play(LOAD + PICK[0] + f"poke voy.stand+{JUNO} 14\npoke voy.story {story}\n" + script, self.rom, self.out, sav)
 
     def ways(self, start):
         dist, todo = {start: 0}, [start]
@@ -217,7 +218,7 @@ def jobs(rom, out):
         "keepsake": dock(p[SIX], f"voy.stand+{SIX} 24", "voy.u_hull 3", "voy.keepsakes 0xEF 7", "voy.stardate 30 0") + TO_TALK
         + "expect page 2\nshot \"{out}/gift.png\"\nexpect voy.u_hull 4\nexpect voy.keepsakes 0xFF 7\nexpect voy.ach_more 1\n"
         + "tap z 5\nexpect page 0\ntap q 5\ntap e 5\nexpect page 0\nexpect voy.u_hull 4\ntap x 25\nexpect g_mode 1\n"
-        + "tap q 15\nexpect g_mode 3\ntap w 5\nexpect ac_sel 16\nshot \"{out}/achieve.png\"\ntap a 5\nexpect ac_sel 16\ntap s 5\nexpect ac_sel 0\n",
+        + "tap q 15\nexpect g_mode 3\ntap w 5\nexpect ac_sel 16\nshot \"{out}/achieve.png\"\ntap a 5\nexpect ac_sel 17\ntap s 5\nexpect ac_sel 1\n",
         # the favours at a port: a quarter more, half price, and no glut
         "bounty": credits + dock(p[ZILL], f"voy.stand+{ZILL} 14", "voy.stasis 1 0 0 0 0 0", "voy.port_glut 0 0 0 0 0 0 0 0 0 0 0")
         + "tap e 8\ntap z 5\n" + money((30 * (2 + v.tier[p[ZILL]]) // 2) * 5 // 4),

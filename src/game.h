@@ -82,7 +82,8 @@ typedef enum {
 #define ACH_LOADED    14
 #define ACH_LIFEBOAT  15
 #define ACH_KEEPSAKES 16 /* from here on in ach_more */
-#define ACH_COUNT     17
+#define ACH_THE_ARK   17
+#define ACH_COUNT     18
 
 /* ------------------------------------------------------------------ */
 /* Persistent Voyage State (saved to SAVE:ca2_s<N>.dat: see save.h)   */
@@ -125,7 +126,7 @@ typedef struct {
     uint8_t  storms;      /* Storm rocks shot down */
     uint8_t  sold_goods;  /* Goods sold at ports (clamped 255) */
     uint8_t  relic_sec;   /* Sector holding the Relic */
-    uint8_t  relic_state; /* 0=on planet, 1=aboard Ark, 2=delivered */
+    uint8_t  relic_state; /* 0=on planet, 1=aboard Ark, 2=sold, or lit at the end */
     uint8_t  tick_port;   /* Jump counter for port restock */
     uint8_t  tick_planet; /* Jump counter for planet repop */
     /* 1.0's voyages end here */
@@ -141,6 +142,9 @@ typedef struct {
     uint16_t thief_era;   /* of Lady Zill's last theft */
     uint16_t keepsakes;   /* a bit for each person's */
     uint8_t  ach_more;    /* achievements from the 17th on */
+    /* Version 4 */
+    uint8_t  story;       /* the step it's at (story.h) */
+    uint8_t  relic_buyer; /* BUYER_*: who had the Relic, once relic_state is 2 */
 } voyage_t;
 
 /* Rebuilt from voyage.seed on New Game / Continue */

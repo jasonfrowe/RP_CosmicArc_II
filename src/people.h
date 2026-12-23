@@ -32,6 +32,7 @@ extern const char PERSON_NAMES[PEOPLE][13];
 uint8_t person_at(uint8_t sec); /* whose port: they go in order of sector */
 uint8_t person_level(uint8_t who);
 bool    trusts(uint8_t who);    /* TRUSTED or better: their favour's the player's */
+bool    zill_hunts(void);       /* Lady Zill has pirates out: in a temper, or for the Relic */
 uint16_t era(void);             /* ten stardates each */
 
 /* How standing moved in the last job_* call, for the TALK tab */

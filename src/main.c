@@ -189,6 +189,10 @@ int main(void)
             case TITLE_GO_VOYAGE:
                 enter_map(0);
                 break;
+            case TITLE_GO_OPENING:
+                set_mode(GM_PORT);
+                port_opening();
+                break;
             case TITLE_QUICK_SPACE:
                 quick_run = true;
                 enter_space(1, true);

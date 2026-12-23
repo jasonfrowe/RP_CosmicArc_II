@@ -137,8 +137,9 @@ static title_action_t start_voyage(void)
     voy_new(rng_state() ^ ((uint32_t)title_ticks << 16) ^ ((uint32_t)ria_vsync() << 8) ^ 0xA5A55A5Au);
     galaxy_generate(g_voy.seed, g_voy.galaxy_gen);
     galaxy_init_voyage_stocks();
+    galaxy_visit(g_voy.sector);
     save_write(g_save_slot);
-    return TITLE_GO_VOYAGE;
+    return TITLE_GO_OPENING;
 }
 
 __attribute__((noinline)) void title_enter(void)

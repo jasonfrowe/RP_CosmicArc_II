@@ -88,7 +88,7 @@ bool galaxy_roll_encounter(uint8_t sec)
     uint16_t ch = odds[tier];
     /* Pirates hide in nebulae: 25% more. But Sister Ansel's favour is to say where. */
     if (sec_type(sec) == GT_NEBULA && !trusts(WHO_ANSEL)) ch += 64;
-    if (person_level(WHO_ZILL) == LV_POOR) ch += 77; /* she pays them to: 30% */
+    if (zill_hunts()) ch += 77; /* 30% */
     if (rng_u8() < ch) {
         uint8_t w = (uint8_t)(g_gx.danger[sec] + (rng_u8() & 1u));
         if (w < 1) w = 1;

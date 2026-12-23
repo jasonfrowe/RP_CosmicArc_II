@@ -13,6 +13,7 @@
 #include "people.h"
 #include "save.h"
 #include "sfx.h"
+#include "story.h"
 #include "talk.h"
 #include "video.h"
 
@@ -42,9 +43,10 @@ _Static_assert(PERSON_SIZE == FACE_SIZE + TEXT_SIZE + 4 * 78, "talk.c and tools/
 #define words  ((words_t *)g_arena)
 _Static_assert(sizeof(words_t) <= sizeof(g_arena), "The words don't fit");
 
-static enum { PG_TALK, PG_NEWS, PG_GIFT } page;
+static enum { PG_TALK, PG_NEWS, PG_GIFT, PG_STORY } page;
 static enum { EV_PARCEL, EV_SPEC, EV_GAVE_UP, EV_AMENDS } event;
 static uint8_t gift;       /* with the keepsake: 1 a hull upgrade, 2 credits */
+bool talk_turned;
 static bool    sure;       /* asked whether to give the job up */
 static uint8_t who, level; /* the person here */
 static job_t   offer;
@@ -345,11 +347,18 @@ static bool ready(void)
     return g_voy.job.st && job_kind() != JOB_PARCEL && g_voy.job.who == who && job_count(&of) == of;
 }
 
-/* A friend gives a keepsake, once. Three come with a hull upgrade. */
-static void check_gift(void)
+/* Before any talk of work: the story, and then a friend's keepsake, given once. Three come
+ * with a hull upgrade. */
+static void check_more(void)
 {
     uint16_t bit = (uint16_t)(1u << who);
-    if (page != PG_TALK || person_level(who) != LV_FRIEND || (g_voy.keepsakes & bit))
+    if (page != PG_TALK)
+        return;
+    if (story_check(who)) {
+        page = PG_STORY;
+        return;
+    }
+    if (person_level(who) != LV_FRIEND || (g_voy.keepsakes & bit))
         return;
     g_voy.keepsakes |= bit;
     page = PG_GIFT;
@@ -375,10 +384,12 @@ static void check_gift(void)
 
 static int people_fd = -1;
 
-static void read_person(void)
+static void read_face(void)
 {
     if (people_fd < 0)
         people_fd = open("ROM:people.bin", O_RDONLY);
+    lseek(people_fd, (long)who * PERSON_SIZE, SEEK_SET);
+    read_xram(XRAM_FACE_PAL, FACE_SIZE, people_fd);
 }
 
 /* The words for the level they are at now */
@@ -400,28 +411,63 @@ bool talk_dock(void)
         job_done(who);
     else
         make_offer();
-    read_person();
-    lseek(people_fd, (long)who * PERSON_SIZE, SEEK_SET);
-    read_xram(XRAM_FACE_PAL, FACE_SIZE, people_fd);
+    read_face();
     return page == PG_NEWS;
 }
 
 void talk_open(void)
 {
     sure = false;
-    check_gift();
+    story_open();
+    check_more();
 }
 
 void talk_moved(void)
 {
     sure = false;
+    story_moved();
 }
 
-enum { DO_NOTHING, DO_GO_ON, DO_TAKE, DO_GIVE, DO_HAND_OVER, DO_GIVE_UP };
+bool talk_modal(void)
+{
+    return page == PG_STORY && story_modal();
+}
+
+void talk_papers(void)
+{
+    page = PG_STORY;
+    story_papers();
+}
+
+/* Someone else's portrait, or back to the one whose port it is */
+static void turn_to(uint8_t person)
+{
+    if (person != who) {
+        who = person;
+        read_face();
+    }
+}
+
+void talk_cast(void)
+{
+    page = PG_STORY;
+    story_cast();
+    turn_to(story_who(who));
+}
+
+void talk_home(void)
+{
+    page = PG_TALK;
+    turn_to(person_at(g_voy.sector));
+}
+
+enum { DO_NOTHING, DO_GO_ON, DO_TAKE, DO_GIVE, DO_HAND_OVER, DO_GIVE_UP, DO_STORY };
 
 /* What line idx does, if there is one */
 static uint8_t line_does(uint8_t idx)
 {
+    if (page == PG_STORY)
+        return idx < story_lines() ? DO_STORY : DO_NOTHING;
     if (page != PG_TALK)
         return idx ? DO_NOTHING : DO_GO_ON;
     if (!g_voy.job.st) {
@@ -617,6 +663,8 @@ void talk_draw(void)
 
     if (page == PG_NEWS) {
         draw_news();
+    } else if (page == PG_STORY) {
+        story_draw(who);
     } else if (page == PG_GIFT) {
         draw_gift();
     } else {
@@ -629,16 +677,21 @@ void talk_draw(void)
 void talk_draw_row(uint8_t idx, bool sel)
 {
     static const char does[][16] = {
-        "", "GO ON", "TAKE THE JOB", "DONATE", "HAND OVER", "GIVE UP THE JOB"
+        "", "GO ON", "TAKE THE JOB", "DONATE", "HAND OVER", "GIVE UP THE JOB", ""
     };
-    uint8_t what = line_does(idx), row = (uint8_t)(19 + idx), bg = sel ? C_FRAME : C_PANEL;
+    uint8_t what = line_does(idx), row = (uint8_t)((talk_lines() > 2 ? 18 : 19) + idx), bg = sel ? C_FRAME : C_PANEL;
     const char *s = does[what];
     if (what == DO_HAND_OVER && job_kind() == JOB_HUNT) s = T("REPORT");
     if (what == DO_GIVE_UP && sure)
         s = (g_voy.job.st & JOB_FREE) ? T("SURE? IT COSTS NOTHING.  A:YES") : T("SURE? STANDING GOES DOWN.  A:YES");
+    bool asks = sure && what == DO_GIVE_UP;
+    if (what == DO_STORY) {
+        s = story_line(idx);
+        asks = story_asks(idx);
+    }
     txt_fill(1, row, 38, bg);
     if (sel) txt_str(1, row, T(">"), C_GOLD, bg);
-    txt_str(2, row, s, sure && what == DO_GIVE_UP ? C_RED : (what == DO_GIVE_UP ? C_GREY : C_GREEN), bg);
+    txt_str(2, row, s, asks ? C_RED : (what == DO_GIVE_UP ? C_GREY : C_GREEN), bg);
 }
 
 const char *talk_act(uint8_t idx)
@@ -647,8 +700,19 @@ const char *talk_act(uint8_t idx)
     case DO_GO_ON:
         page = PG_TALK;
         sfx_play(SFX_BLIP, SFX_PRI_LOW);
-        check_gift();
+        check_more();
         break;
+    case DO_STORY: {
+        const char *msg = NULL;
+        if (story_act(idx, &msg)) {
+            page = PG_TALK;
+            talk_turned = true;
+            if (story_then == THEN_NOTHING) check_more();
+        } else if (story_modal()) {
+            turn_to(story_who(who));
+        }
+        return msg;
+    }
     case DO_TAKE:
         if (voy_holds_used() + offer.size > voy_holds_max()) {
             sfx_play(SFX_DENY, SFX_PRI_LOW);

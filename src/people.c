@@ -1,6 +1,7 @@
 /* What every mode may need of the people at the starports: the 7800's quest.asm. */
 #include "galaxy.h"
 #include "people.h"
+#include "story.h"
 
 const char PERSON_NAMES[PEOPLE][13] = PERSON_NAMES_INIT;
 
@@ -30,6 +31,12 @@ uint8_t person_level(uint8_t who)
 bool trusts(uint8_t who)
 {
     return g_voy.stand[who] >= STAND_TRUSTED;
+}
+
+bool zill_hunts(void)
+{
+    return person_level(WHO_ZILL) == LV_POOR
+        || (g_voy.relic_state == 1 && g_voy.story >= ST_HUNTED && g_voy.story < ST_LENS);
 }
 
 uint16_t era(void)

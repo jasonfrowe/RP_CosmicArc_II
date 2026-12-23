@@ -5,6 +5,7 @@
 #include "video.h"
 
 #define SPR_HIDDEN_Y (-64)
+#define PIC_Y 24
 
 mode5_csprite_t spr[SPR_TOTAL_COUNT];
 
@@ -163,7 +164,16 @@ void video_set_mode(vid_mode_t mode, uint8_t world_idx)
                    XRAM_MAP_SPACE, PAL_ADDR(PAL_SPACE_BG), XRAM_TILES_SPACE);
     }
 
-    if (mode == VID_MODE_CHART) {
+    if (mode == VID_MODE_PICTURE) {
+        mode3_config_t cfg = {
+            .y_pos_px = PIC_Y,
+            .width_px = PIC_W,
+            .height_px = PIC_H,
+            .xram_data_ptr = XRAM_PIC,
+            .xram_palette_ptr = XRAM_PIC_PAL,
+        };
+        xram0_write(XRAM_PIC_CONFIG, &cfg, sizeof(cfg));
+    } else if (mode == VID_MODE_CHART) {
         set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, false, 32, TXT_COLS, 17,
                    XRAM_MAP_PSKY, PAL_ADDR(PAL_HUD), XRAM_TILES_HUD);
     } else if (mode == VID_MODE_PLANET) {
@@ -185,6 +195,9 @@ static void show_planes(vid_mode_t mode)
     } else if (mode == VID_MODE_CHART) {
         vga_m2(XRAM_BG0_CONFIG, 0, 0, SCREEN_H);
         vga_m2(XRAM_BG1_CONFIG, 1, 32, 168);
+        vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
+    } else if (mode == VID_MODE_PICTURE) {
+        xreg_vga_mode3(MODE3_4BPP, XRAM_PIC_CONFIG, 0, PIC_Y, PIC_Y + PIC_H);
         vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
     } else if (mode == VID_MODE_SPACE) {
         vga_m2(XRAM_HUD_TOP_BG_CFG, 0, 0, 16);

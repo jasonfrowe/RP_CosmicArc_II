@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 
+void port_opening(void); /* a new voyage: the story's opening, then docked at sector 1 */
 void port_enter(void);
 bool port_update(void); /* returns true when player leaves port */
 

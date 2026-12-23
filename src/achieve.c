@@ -13,7 +13,7 @@ const char ACH_NAMES[ACH_COUNT][10] = {
     "TYCOON",    "REFIT",    "RELIC",    "UNTOUCHED",
     "SWEEP",     "STORMS",   "FAR SHORE","DEEP RAID",
     "MERCHANT",  "BANKER",   "LOADED",   "LIFEBOAT",
-    "KEEPSAKES"
+    "KEEPSAKES", "THE ARK"
 };
 
 static const char ACH_DESC[ACH_COUNT][40] = {
@@ -23,7 +23,7 @@ static const char ACH_DESC[ACH_COUNT][40] = {
     "VISIT ALL 64 SECTORS OF THE GALAXY",
     "CARRY 10,000 CREDITS ABOARD THE ARK",
     "MAX OUT HULL (250) AND HOLDS (20)",
-    "DELIVER THE OUTER-RIM RELIC TO A PORT",
+    "BRING THE OUTER-RIM RELIC TO A PORT",
     "CLEAR AN ENCOUNTER WITHOUT A HIT",
     "ALL LIFE AND CRATES, NO SHUTTLE LOST",
     "SHOOT DOWN 5 PLANETARY STORM ROCKS",
@@ -33,7 +33,8 @@ static const char ACH_DESC[ACH_COUNT][40] = {
     "SAVE 5,000 CREDITS IN THE BANK",
     "FILL ALL 20 CARGO HOLDS AT ONCE",
     "RETURN HOME IN THE ESCAPE POD",
-    "A KEEPSAKE FROM ALL 11 PEOPLE"
+    "A KEEPSAKE FROM ALL 11 PEOPLE",
+    "LIGHT THE LAMP, AND CALL THEM HOME"
 };
 
 static const uint8_t ACH_GLYPH[ACH_COUNT] = {
@@ -41,7 +42,7 @@ static const uint8_t ACH_GLYPH[ACH_COUNT] = {
     '$', 234, 4, 3,
     1, 19, 175, 21,
     157, 156, 254, 30,
-    14
+    14, 127
 };
 
 static uint8_t ac_sel = 0;
@@ -119,7 +120,7 @@ static void achieve_draw(void)
     txt_box(0, 21, 40, 7, C_CYAN, C_PANEL);
     txt_str(26, 21, T(" EARNED "), C_GREY, C_PANEL);
     txt_num(34, 21, ach_count(), 2, C_GREEN, C_PANEL);
-    txt_str(36, 21, T("/17"), C_GREY, C_PANEL);
+    txt_str(36, 21, T("/18"), C_GREY, C_PANEL);
     achieve_draw_desc();
     txt_center(29, T("D-PAD:SELECT   B:BACK   L1/R1:PAGES"), C_DIM, C_TRANS);
 }

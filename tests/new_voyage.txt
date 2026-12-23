@@ -1,8 +1,13 @@
-# A new voyage in an empty save, one warp, and it's there after going back to the title.
+# A new voyage in an empty save, past the opening, one warp, and it's there after going back to the title.
 run 20
 tap z 10
 expect slot_info 0
 tap z 25
+# (B: past the pictures, past Oma Brisk's papers, and undock)
+expect g_mode 2
+tap x 25
+tap x 10
+tap x 25
 expect g_mode 1
 expect voy.sector 0
 expect voy.stardate 1 0

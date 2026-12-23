@@ -12,7 +12,8 @@ typedef enum {
     VID_MODE_MENU,   /* Plane 0 starfield + Plane 1 sprites + Plane 2 40x30 text */
     VID_MODE_CHART,  /* Plane 0 starfield + Plane 1 4bpp star chart tiles + Plane 2 40x30 text */
     VID_MODE_SPACE,  /* Plane 0 starfield + Plane 2 HUD/msg/sprites */
-    VID_MODE_PLANET  /* Plane 0 sky + Plane 1 terrain + Plane 2 HUD/msg/sprites */
+    VID_MODE_PLANET, /* Plane 0 sky + Plane 1 terrain + Plane 2 HUD/msg/sprites */
+    VID_MODE_PICTURE  /* Plane 0 a picture of the story's (scene.c) + Plane 2 40x30 text */
 } vid_mode_t;
 
 extern mode5_csprite_t spr[SPR_TOTAL_COUNT];

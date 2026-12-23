@@ -147,6 +147,20 @@ typedef struct {
     uint16_t xram_tile_ptr;
 } mode2_config_t;
 
+#define xreg_vga_mode3(...) xreg(1, 0, 1, 3, __VA_ARGS__)
+#define MODE3_4BPP 0x02
+
+typedef struct {
+    bool x_wrap;
+    bool y_wrap;
+    int16_t x_pos_px;
+    int16_t y_pos_px;
+    int16_t width_px;
+    int16_t height_px;
+    uint16_t xram_data_ptr;
+    uint16_t xram_palette_ptr;
+} mode3_config_t;
+
 #define xreg_vga_mode5(...) xreg(1, 0, 1, 5, __VA_ARGS__)
 #define MODE5_4BPP   0x02
 #define MODE5_CUSTOM 0x38
@@ -199,6 +213,11 @@ typedef struct {
     uint16_t c[16];
 } palette_t;
 
+/* The story's pictures: 160 x 96, each pixel twice as wide as tall */
+#define PIC_W 320
+#define PIC_H 96
+#define PIC_BYTES (PIC_W * PIC_H / 2)
+
 /* A portrait: one sprite */
 #define FACE_W 56
 #define FACE_H 64
@@ -225,6 +244,7 @@ typedef struct {
     mode1_config_t hud_top_config;
     mode1_config_t hud_bot_config;
     mode1_config_t msg_config;
+    mode3_config_t pic_config;
 
     /* Hardware sprites */
     mode5_csprite_t spr[SPR_TOTAL_COUNT];
@@ -264,6 +284,10 @@ typedef struct {
     /* The person at this starport, from ROM:people.bin (talk.c): in this order */
     palette_t face_pal;
     uint8_t face[FACE_BYTES];
+
+    /* A picture, from ROM:scenes.bin (scene.c): in this order */
+    palette_t pic_pal;
+    uint8_t pic[PIC_BYTES];
 
     /* Tilemaps (filled dynamically in XRAM) */
     uint8_t map_space[SPACE_MAP_ROWS][SPACE_MAP_COLS];
@@ -327,6 +351,9 @@ _Static_assert((XRAM_OPL & 0xFF) == 0, "OPL2 must be on a page boundary");
 #define XRAM_PCM            offsetof(xram_layout_t, pcm)
 #define XRAM_FACE_PAL       offsetof(xram_layout_t, face_pal)
 #define XRAM_FACE           offsetof(xram_layout_t, face)
+#define XRAM_PIC_CONFIG     offsetof(xram_layout_t, pic_config)
+#define XRAM_PIC_PAL        offsetof(xram_layout_t, pic_pal)
+#define XRAM_PIC            offsetof(xram_layout_t, pic)
 
 #define PAL_ADDR(p) (uint16_t)(XRAM_PALETTES + (uint16_t)(p) * sizeof(palette_t))
 
