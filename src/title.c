@@ -22,7 +22,7 @@ static void voy_new(uint32_t seed)
     g_voy.seed = seed ? seed : 0xC051C202u;
     g_voy.sector = 0;
     g_voy.stardate = 1;
-    g_voy.credits = 200;
+    g_voy.credits = CREDITS_START;
     g_voy.energy = EN_BASE;
     g_pending_ach = 0xFFu;
 }
@@ -35,7 +35,7 @@ static uint8_t title_sel = 0;
 static uint16_t title_ticks = 0;
 static uint8_t slot_mode = 0; /* 0=main menu, 1=pick slot new, 2=pick slot continue */
 static uint8_t slot_sel = 0;
-static bool slot_confirm_erase = false;
+static enum { ASK_NOTHING, ASK_ERASE, ASK_REPLACE } slot_ask; /* the question being asked */
 static save_info_t slot_info[SAVE_SLOTS];
 
 static const char title_items[][17] = {
@@ -97,7 +97,9 @@ static void slot_draw_item(uint8_t i)
 static void slot_draw_footer(void)
 {
     txt_fill(0, 26, 40, C_TRANS);
-    if (slot_confirm_erase) {
+    if (slot_ask == ASK_REPLACE) {
+        txt_center(26, T("REPLACE THIS VOYAGE?  [A] YES   [B] NO"), C_RED, C_FRAME);
+    } else if (slot_ask == ASK_ERASE) {
         txt_center(26, T("ERASE THIS SLOT?  [A] YES   [B] NO"), C_RED, C_FRAME);
     } else {
         txt_center(26, T("A:SELECT   B:BACK   X:ERASE SLOT"), C_DIM, C_TRANS);
@@ -127,10 +129,20 @@ static void title_draw_menu(void)
     }
 }
 
+static title_action_t start_voyage(void)
+{
+    g_save_slot = slot_sel;
+    voy_new(rng_state() ^ ((uint32_t)title_ticks << 16) ^ ((uint32_t)ria_vsync() << 8) ^ 0xA5A55A5Au);
+    galaxy_generate(g_voy.seed, g_voy.galaxy_gen);
+    galaxy_init_voyage_stocks();
+    save_write(g_save_slot);
+    return TITLE_GO_VOYAGE;
+}
+
 __attribute__((noinline)) void title_enter(void)
 {
     slot_mode = 0;
-    slot_confirm_erase = false;
+    slot_ask = ASK_NOTHING;
     title_ticks = 0;
     video_set_mode(VID_MODE_MENU, 0);
     title_draw_menu();
@@ -170,13 +182,11 @@ __attribute__((noinline)) title_action_t title_update(void)
                 probe_all_slots();
                 slot_mode = 1;
                 slot_sel = 0;
-                slot_confirm_erase = false;
                 title_draw_menu();
             } else if (title_sel == 1) {
                 probe_all_slots();
                 slot_mode = 2;
                 slot_sel = 0;
-                slot_confirm_erase = false;
                 title_draw_menu();
             } else if (title_sel == 2) {
                 voy_new(0xCA200001u ^ ((uint32_t)title_ticks << 8));
@@ -187,16 +197,20 @@ __attribute__((noinline)) title_action_t title_update(void)
             }
         }
     } else {
-        if (slot_confirm_erase) {
+        if (slot_ask != ASK_NOTHING) {
             if (in_pressed & IN_A) {
+                if (slot_ask == ASK_REPLACE) {
+                    slot_ask = ASK_NOTHING;
+                    return start_voyage();
+                }
                 save_erase(slot_sel);
                 probe_all_slots();
-                slot_confirm_erase = false;
+                slot_ask = ASK_NOTHING;
                 sfx_player(SFX_DENY, SFX_PRI_LOW);
                 slot_draw_item(slot_sel);
                 slot_draw_footer();
             } else if (in_pressed & (IN_B | IN_X | IN_SELECT)) {
-                slot_confirm_erase = false;
+                slot_ask = ASK_NOTHING;
                 sfx_player(SFX_BLIP, SFX_PRI_LOW);
                 slot_draw_footer();
             }
@@ -220,22 +234,21 @@ __attribute__((noinline)) title_action_t title_update(void)
             title_draw_menu();
         } else if (in_pressed & (IN_X | IN_SELECT)) {
             if (slot_info[slot_sel].status != SAVE_EMPTY) {
-                slot_confirm_erase = true;
+                slot_ask = ASK_ERASE;
                 sfx_player(SFX_BLIP, SFX_PRI_LOW);
                 slot_draw_footer();
             } else {
                 sfx_player(SFX_DENY, SFX_PRI_LOW);
             }
         } else if (in_pressed & IN_A) {
-            g_save_slot = slot_sel;
             if (slot_mode == 1) {
-                uint32_t seed = rng_state() ^ ((uint32_t)title_ticks << 16) ^ ((uint32_t)ria_vsync() << 8) ^ 0xA5A55A5Au;
-                voy_new(seed);
-                galaxy_generate(g_voy.seed, g_voy.galaxy_gen);
-                galaxy_init_voyage_stocks();
-                save_write(g_save_slot);
-                return TITLE_GO_VOYAGE;
+                if (slot_info[slot_sel].status == SAVE_EMPTY)
+                    return start_voyage();
+                slot_ask = ASK_REPLACE;
+                sfx_player(SFX_BLIP, SFX_PRI_LOW);
+                slot_draw_footer();
             } else {
+                g_save_slot = slot_sel;
                 if (save_read(g_save_slot)) {
                     galaxy_generate(g_voy.seed, g_voy.galaxy_gen);
                     return TITLE_GO_VOYAGE;

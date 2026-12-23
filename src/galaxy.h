@@ -27,6 +27,7 @@ extern uint8_t map_enc_wave;
 extern uint8_t map_dest_sector;
 
 uint8_t galaxy_planet_level(uint8_t sec);
+bool    galaxy_has_blinker(uint8_t sec); /* a SKITTER lives there: rare, but every galaxy has one */
 uint8_t galaxy_planet_pop(uint8_t sec);
 uint8_t galaxy_port_index(uint8_t sec);
 bool    galaxy_roll_encounter(uint8_t sec);

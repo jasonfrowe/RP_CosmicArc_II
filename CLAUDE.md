@@ -17,7 +17,7 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 ## Test
 - `python3 tests/run.py` (a few seconds): before every commit to the game. All must pass. A new feature or a fixed bug
   gets a test: `tests/<name>.txt`, whose commands are explained at the top of run.py; saves are tested in
-  `tests/saves.py`. Look at the pictures too (`--out DIR`).
+  `tests/saves.py`, rules that need many tries in `tests/rules.py`. Look at the pictures too (`--out DIR`).
 - `python3 tools/playtest.py SCRIPT.txt [--out DIR]` for one look.
 - The title remembers its cursor, and the map builds its menu on entry: after poking `voy.sector`, leave the map
   (to the achievements, say) and come back.
@@ -43,7 +43,8 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 - **Add fields to `voyage_t` only at its end**, raise `SAVE_VERSION`, set them for older voyages in `upgrade()`
   (saveload.c), and add a save of the version before to the tests.
 - **Only the galaxy's seed is saved.** Never change what an existing `GX_GEN_*` makes from a seed: add a new generator,
-  and point `GX_GEN_NEW` at it. `tests/galaxies_1x.json` holds 1.0's to that.
+  and point `GX_GEN_NEW` at it. `tests/galaxies_1x.json` holds 1.0's to that,
+  `galaxies_2.json` 2.0's.
 
 ## Conventions
 - Gamepad first: A, B, X, L1, R1, START. Text screens are 40 x 30 characters.

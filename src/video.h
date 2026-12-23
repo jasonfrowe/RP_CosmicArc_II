@@ -81,6 +81,14 @@ void txt_box(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t fg, uint8_t bg)
 #define HT_CH_EMPTY   46u
 #define HT_CH_SEEN    47u
 #define HT_CH_ARK     48u
+/* One-way lanes, red */
+#define HT_CH_RH      49u
+#define HT_CH_RV      50u
+#define HT_CH_RDR     51u
+#define HT_CH_RDL     52u
+#define HT_CH_X_RDR   53u /* crossings: \ red, / red, both */
+#define HT_CH_X_RDL   54u
+#define HT_CH_X_RR    55u
 
 void chart_bg_clear(void);
 void chart_bg_tile(uint8_t col, uint8_t row, uint8_t tile);

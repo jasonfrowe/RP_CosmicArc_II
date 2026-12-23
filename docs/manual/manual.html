@@ -245,7 +245,7 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
   </div>
   <h3>Title Menu Options</h3>
   <ul>
-    <li><b>New Voyage</b> &mdash; Pick one of <b>3 save slots</b> to generate a brand-new seeded 64-sector galaxy and begin at Sector 01 with <b>$200</b> and <b>100 Energy</b>.</li>
+    <li><b>New Voyage</b> &mdash; Pick one of <b>3 save slots</b> to generate a brand-new seeded 64-sector galaxy and begin at Sector 01 with <b>$500</b> and <b>100 Energy</b>. It asks before replacing a voyage.</li>
     <li><b>Continue Voyage</b> &mdash; Resume any saved campaign from its last auto-save point.</li>
     <li><b>Quick Deep Space</b> &mdash; Jump straight into endless escalating waves of asteroids and pirates.</li>
     <li><b>Quick Planet Run</b> &mdash; Practice planetary extraction on Verda with zero voyage risk.</li>
@@ -297,7 +297,7 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
   <div class="cap">Sector View showing the shared [L1]/[R1] Voyage tab bar, current sector details, warp links, and ship status.</div>
   <ul>
     <li><b>Voyage Tab Bar:</b> Press <b>L1 / R1</b> (<code>Q</code> / <code>E</code>) at any time to flip between <b>Sector</b>, <b>Chart</b>, <b>Close-Up</b>, and <b>Achieve</b>.</li>
-    <li><b>Two-Way vs. One-Way Warps:</b> Standard warps show <code>-- SEC</code>. Five rare <b>one-way warps</b> show a red <code>-&gt; SEC</code>&mdash;make sure you have another route home!</li>
+    <li><b>Two-Way vs. One-Way Warps:</b> Standard warps show <code>-- SEC</code>. Five rare <b>one-way warps</b> show a red <code>-&gt; SEC</code>, and red lanes on both charts&mdash;make sure you have another route home!</li>
     <li><b>Nebula Sectors:</b> Add +25% pirate ambush risk when entering.</li>
   </ul>
   <div class="folio">6</div>
@@ -382,8 +382,8 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
   <h3>The Shipyard (Yard Tab)</h3>
   <ul>
     <li><b>Recharge Energy:</b> Top off your Ark's energy core (cheaper in Safe Space, pricier in the Outer Rim).</li>
-    <li><b>Hull +5 Max EN ($1,000+):</b> Permanently expand your maximum Energy up to <b>200</b>.</li>
-    <li><b>Cargo Holds +5 ($3,000 / $6,000):</b> Expand capacity from <b>10 &rarr; 15 &rarr; 20</b> holds.</li>
+    <li><b>Hull +5 Max EN ($500):</b> Permanently expand your maximum Energy, 30 times, up to <b>250</b>.</li>
+    <li><b>Cargo Holds +5 ($1,000):</b> Expand capacity from <b>10 &rarr; 15 &rarr; 20</b> holds.</li>
   </ul>
   <div class="folio">9</div>
 </section>
@@ -405,7 +405,7 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
   </div>
   <div class="legend">
     <div class="n">1</div><div><b>Credits ($):</b> Your current cash aboard the Ark. Destroying asteroids, pirates, and catching salvage pods pays directly into your account.</div>
-    <div class="n">2</div><div><b>Wave (W01&ndash;W10):</b> Encounter threat level, scaled by how far you are from Safe Space.</div>
+    <div class="n">2</div><div><b>Wave (W01&ndash;W07):</b> Encounter threat level, scaled by how far you are from Safe Space. Wave 7 waits in Sectors 62&ndash;64.</div>
     <div class="n">3</div><div><b>Ark Energy Bar:</b> Both your shield integrity and laser fuel! Turns gold below 50% and flashing red below 25%. If it reaches 0, the Ark is lost.</div>
     <div class="n">4</div><div><b>Fighter Tether Bar:</b> Remaining operational charge for the Fighter Saucer (or <b>REBUILDING</b> if destroyed).</div>
   </div>
@@ -471,7 +471,7 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
   </div>
 
   <div class="warn" style="margin-top:0.45em">
-    <b>Escape Pod:</b> If the Ark's Energy hits 0, you eject in the Escape Pod and limp back to Sector 01. You lose unbanked credits and cargo, <b>but your Bank savings, Ship Upgrades, and Map progress survive!</b>
+    <b>Escape Pod:</b> If the Ark's Energy hits 0, you eject in the Escape Pod and limp back to Sector 01. You lose your cargo and kept specimens, nine tenths of the credits aboard, and about a quarter of your upgrades, <b>but your Bank savings and Map progress survive!</b>
   </div>
   <div class="folio">12</div>
 </section>
@@ -520,13 +520,13 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
     <li><b>Launch:</b> While docked inside the Ark, press <b>Down</b> to descend through the docking tunnel into the planet's atmosphere.</li>
     <li><b>Track via Radar:</b> The 24-cell <b>Planetary Radar</b> in the top HUD shows the entire wrapping world at a glance&mdash;<b>Green dots</b> are wildlife, <b>Magenta</b> is the Relic, <b>Gold</b> is the Ark, <b>Cyan</b> is your Shuttle, and <b>Grey</b> ticks are Defense Towers.</li>
     <li><b>Tractor Beam:</b> Hover above a creature, Ore Crate, or Relic and hold <b>A</b> (<code>Z</code> / <code>Space</code>) to project the full-altitude tractor beam straight down to the ground.</li>
-    <li><b>Beam Struggle:</b> Caught creatures thrash and pull sideways! Steer with the D-pad to keep them centered inside the beam until they lock into your bay.</li>
+    <li><b>Beam Struggle:</b> Very low, frightened creatures dart to and fro and may dodge the beam; higher up they come, but the lift is long. Caught, they thrash and pull sideways! Steer with the D-pad to keep them centered inside the beam until they lock into your bay.</li>
     <li><b>Dock &amp; Deliver:</b> Fly back under the Ark's glowing tunnel and press <b>Up</b> (or diagonal <b>Up+Left / Up+Right</b>) to dock and secure your haul.</li>
   </ol>
   <img class="shot sm" src="img/planet_beam.png" alt="Tractor beam extraction">
   <div class="cap">Projecting the tractor beam while dodging a sweeping tower defense turret on Verda.</div>
   <div class="note">
-    <b>Early Departure:</b> Want to leave before the storm hits or after grabbing a Relic? Dock safely inside the Ark and <b>hold B</b> (<code>X</code>) while skies are calm to break orbit! Press <b>B</b> while flying to drop unwanted cargo.
+    <b>Planet Clear:</b> With every creature and both crates aboard before the klaxon, the Ark leaves by itself. <b>Early Departure:</b> Want to leave before the storm hits or after grabbing a Relic? Dock safely inside the Ark and <b>hold B</b> (<code>X</code>) while skies are calm to break orbit! Press <b>B</b> while flying to drop unwanted cargo.
   </div>
   <div class="folio">14</div>
 </section>
@@ -584,20 +584,20 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
     </div>
     <div class="bio-card">
       <div class="pic"><img src="img/spr_c5.png" alt="Skitter"></div>
-      <div><b>SKITTER</b><span>Darting Outer-Rim speedster&mdash;hardest catch, highest pay! Base $70+.</span></div>
+      <div><b>SKITTER</b><span>Rare: just one, on a few L4&ndash;L5 planets. Hardest catch, highest pay! Base $70+.</span></div>
     </div>
   </div>
 
   <h3>Surface Cargo &amp; The Outer-Rim Relic</h3>
   <div class="foe">
     <div class="pic"><img src="img/spr_ore.png" alt="Ore Crate"></div>
-    <div><h3>Surface Ore Crate <span class="pts">+1 Fuel Ore</span></h3>
-    <p>Abandoned mining crates scattered across planets. Beam them aboard for free Fuel Ore to sell at Buyer Starports.</p></div>
+    <div><h3>Surface Ore Crate <span class="pts">+5 Fuel Ore</span></h3>
+    <p>Two abandoned mining crates on every planet. Beam them aboard for free Fuel Ore to sell at Buyer Starports.</p></div>
   </div>
   <div class="foe">
     <div class="pic"><img src="img/spr_relic.png" alt="Outer-Rim Relic"></div>
-    <div><h3>The Outer-Rim Relic <span class="pts">+$2,000 Reward</span></h3>
-    <p>A priceless ancient artifact hidden on one Outer-Rim planet (Starport Trade tabs whisper rumours of its sector). Deliver it to any Starport for a massive <b>$2,000</b> payout!</p></div>
+    <div><h3>The Outer-Rim Relic <span class="pts">+$5,000 Reward</span></h3>
+    <p>A priceless ancient artifact hidden on one Outer-Rim planet (Starport Trade tabs whisper of strange readings one warp from it). Deliver it to any Starport for a massive <b>$5,000</b> payout!</p></div>
   </div>
   <div class="folio">16</div>
 </section>
@@ -610,12 +610,12 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
   <img class="shot sm" src="img/achieve.png" alt="Achievements Screen" style="width:70%">
   <table class="ach-tbl">
     <tr><th>Badge</th><th>Requirement</th><th>Badge</th><th>Requirement</th></tr>
-    <tr><td><b>PAIRS</b></td><td>Keep 2/2 of all 6 species</td><td><b>SWEEP</b></td><td>Clear planet, 0 shuttles lost</td></tr>
+    <tr><td><b>PAIRS</b></td><td>Keep 2/2 of all 6 species</td><td><b>SWEEP</b></td><td>Clear planet &amp; crates, 0 shuttles lost</td></tr>
     <tr><td><b>SURVEY</b></td><td>Keep 1 of each by Day 150</td><td><b>STORMS</b></td><td>Shoot 5 storm meteors</td></tr>
     <tr><td><b>ACE</b></td><td>Destroy 50 space pirates</td><td><b>FAR SHORE</b></td><td>Reach Sector 64</td></tr>
-    <tr><td><b>CHARTED</b></td><td>Visit all 64 sectors</td><td><b>DEEP RAID</b></td><td>Survive a Wave-10 raid</td></tr>
+    <tr><td><b>CHARTED</b></td><td>Visit all 64 sectors</td><td><b>DEEP RAID</b></td><td>Survive a Wave-7 raid</td></tr>
     <tr><td><b>TYCOON</b></td><td>Carry $10,000 aboard Ark</td><td><b>MERCHANT</b></td><td>Sell 50 commodity units</td></tr>
-    <tr><td><b>REFIT</b></td><td>Max Hull (200) &amp; Holds (20)</td><td><b>BANKER</b></td><td>Save $5,000 in the Bank</td></tr>
+    <tr><td><b>REFIT</b></td><td>Max Hull (250) &amp; Holds (20)</td><td><b>BANKER</b></td><td>Save $5,000 in the Bank</td></tr>
     <tr><td><b>RELIC</b></td><td>Deliver Outer-Rim Relic</td><td><b>LOADED</b></td><td>Fill all 20 holds at once</td></tr>
     <tr><td><b>UNTOUCHED</b></td><td>Clear encounter, 0 hits</td><td><b>LIFEBOAT</b></td><td>Survive via Escape Pod</td></tr>
   </table>
@@ -627,11 +627,11 @@ td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-n
   <h2>Smuggler's Strategy Guide</h2>
   <div class="stripes"><i></i><i></i><i></i></div>
   <ul>
-    <li><b>Bank Early, Bank Often:</b> Before venturing into the Mid-Rim or Outer Rim, deposit surplus credits at a Safe-Space Starport (Sectors 01&ndash;10). If a Wave-10 pirate ambush forces you into the Escape Pod, your Bank balance stays untouched!</li>
+    <li><b>Bank Early, Bank Often:</b> Before venturing into the Mid-Rim or Outer Rim, deposit surplus credits at a Safe-Space Starport (Sectors 01&ndash;10). If a Wave-7 pirate ambush forces you into the Escape Pod, your Bank balance stays untouched!</li>
     <li><b>Upgrade Hull First:</b> Expanding your Ark's Max Energy at the Shipyard gives you a wider safety margin in both space combat and meteor storms, and lets you fire freely without running dry.</li>
     <li><b>Use the Fighter Against Pirates:</b> The Ark's fixed 8-way laser excels at asteroids, but TIE-Fighter Raiders and Gunships orbit outside your lanes. Pop out the Fighter with <b>B</b>, let the Ark's auto-turret cover your back, and scoop every green Salvage Pod!</li>
     <li><b>Ride the Commodity Spreads:</b> Pair a Seller port (<code>S</code>) with a nearby Buyer port (<code>B</code>) for Equipment or Organics to finance your Hold expansions (10 &rarr; 15 &rarr; 20) early.</li>
-    <li><b>Hunt the Relic Rumours:</b> Check the purple rumour line on any Starport Trade screen&mdash;it narrows down which Outer-Rim sector hides the $2,000 Relic.</li>
+    <li><b>Hunt the Relic Rumours:</b> Check the purple rumour line on any Starport Trade screen&mdash;the sector it names is one warp from the $5,000 Relic.</li>
     <li><b>Master the Beam Struggle:</b> High-tier creatures (Dodger, Skitter) try to yank free sideways. Anticipate their juke and nudge the shuttle gently in the same direction to keep them centered.</li>
     <li><b>Watch One-Way Warps:</b> On the Sector View, red <code>-&gt;</code> links cannot be reversed. Always inspect your escape routes on the <b>Close-Up Sector Circuit</b> before jumping deep!</li>
   </ul>

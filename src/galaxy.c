@@ -28,6 +28,12 @@ uint8_t galaxy_planet_level(uint8_t sec)
     return lv;
 }
 
+bool galaxy_has_blinker(uint8_t sec)
+{
+    return sec_type(sec) == GT_PLANET && galaxy_planet_level(sec) >= 4
+        && (uint8_t)(sec + g_gx.blink) % 10u == 0;
+}
+
 uint8_t galaxy_planet_pop(uint8_t sec)
 {
     uint8_t m = g_voy.planet_miss[sec];
@@ -82,7 +88,8 @@ bool galaxy_roll_encounter(uint8_t sec)
     if (rng_u8() < (uint8_t)ch) {
         uint8_t w = (uint8_t)(g_gx.danger[sec] + (rng_u8() & 1u));
         if (w < 1) w = 1;
-        if (w > 10) w = 10;
+        if (w > WV_MAX) w = WV_MAX;
+        if (sec >= GX_SECTORS - WV_TOPN) w = WV_TOP;
         map_enc_wave = w;
         return true;
     }

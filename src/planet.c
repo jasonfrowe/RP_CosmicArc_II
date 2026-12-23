@@ -1,5 +1,6 @@
 #include <rp6502.h>
 #include <string.h>
+#include "galaxy.h"
 #include "game.h"
 #include "input.h"
 #include "math_fixed.h"
@@ -27,8 +28,19 @@
 #define BEAM_HALF    10
 #define DOCK_ZONE    16
 
+/* Creatures and a low shuttle. Each has a nerve, rolled as the shuttle comes over; it takes
+ * fright if that's no more than REACT_PCT (of 256), climbing to all over the lowest LOW_BAND
+ * lines. Down there it may also dodge the beam: DODGE_PCT a line. Hugging the ground gives
+ * the shortest lift, and would be too easy. */
+#define NEAR_X       52
+#define NEAR_Y       112
+#define REACT_PCT    192
+#define LOW_BAND     16
+#define DODGE_PCT    12
+#define DODGE_T      16  /* frames it darts, out of the beam's reach */
+
 #define MAX_CREATURES 4
-#define MAX_CRATES    3
+#define MAX_CRATES    2
 #define NUM_TOWERS    4
 #define TOWER_SPACING 256
 #define TOWER_OFFSET  128
@@ -63,7 +75,9 @@ typedef struct {
     uint8_t state;    /* 0=ground, 1=air/glide */
     int8_t  dir;      /* -1 or +1 */
     uint8_t timer;
-    uint8_t react_cd;
+    uint8_t nerve;    /* 1..255, or 0: the shuttle isn't over it */
+    uint8_t turn;     /* frames to its next turn as it jinks to and fro */
+    uint8_t dart;     /* frames left of dodging the beam */
     int16_t wx;       /* 0..1023 */
     int16_t y;        /* screen y */
     int8_t  vy;
@@ -112,7 +126,7 @@ static uint8_t  leave_hold;
 /* Tower Defenses (synchronized sweep) */
 static int16_t  gun_y;
 static int8_t   gun_dir;
-static uint8_t  gun_step_tm;
+static uint8_t  gun_frac;     /* of a line, in 256ths */
 static uint8_t  gun_dwell;
 static uint16_t pulse_tm;
 static uint8_t  pulse_warn;
@@ -289,7 +303,8 @@ static void deliver_cargo(void)
         uint8_t add = (room < 5) ? room : 5;
         g_voy.ore += add;
         sfx_player(SFX_PICKUP, SFX_PRI_EVENT);
-        msg_flash(T("ORE CRATE STORED"), C_GOLD, 60);
+        if (add) msg_flash(T("ORE CRATE STORED"), C_GOLD, 60);
+        else msg_flash(T("HOLDS FULL: ORE LEFT BEHIND"), C_RED, 60);
     } else if (shu_cargo == CARGO_RELIC) {
         crates[shu_cargo_idx].active = 0;
         g_voy.relic_state = 1;
@@ -299,12 +314,17 @@ static void deliver_cargo(void)
     shu_cargo = CARGO_NONE;
     ach_check_all();
 
-    if (p_caught >= p_pop_init && p_pop_init > 0 && storm_phase == 0) {
+    /* Everything aboard, crates too, and the Ark leaves: but once the klaxon has gone, only
+     * the storm's rock ends it. */
+    bool clear = (p_caught >= p_pop_init && storm_phase == 0);
+    for (uint8_t i = 0; i < MAX_CRATES; i++)
+        if (crates[i].active) clear = false;
+    if (clear) {
         p_state = PS_CLEAR;
         p_timer = 75;
-        if (!p_shuttle_lost) ach_set(ACH_SWEEP);
+        if (!p_shuttle_lost && p_pop_init > 0) ach_set(ACH_SWEEP);
         sfx_player(SFX_FANFARE, SFX_PRI_TOP);
-        msg_center(1, T("ALL SPECIMENS CAPTURED!"), C_GREEN);
+        msg_center(1, T("PLANET CLEAR!"), C_GREEN);
     }
 }
 
@@ -447,7 +467,7 @@ __attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, ui
     /* Tower guns */
     gun_y = PL_YMIN;
     gun_dir = 1;
-    gun_step_tm = 4;
+    gun_frac = 0;
     gun_dwell = 0;
     pulse_tm = 120;
     pulse_warn = 0;
@@ -463,13 +483,16 @@ __attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, ui
     video_set_mode(VID_MODE_PLANET, p_world);
     build_planet_maps();
 
-    /* Spawn creatures from species band (level-1 .. level+1, clamped 0..5) */
-    uint8_t sp_base = (p_level >= 4) ? 3 : (uint8_t)(p_level - 1);
+    /* Creatures: from the level's band of three kinds, up to the gliders. A SKITTER only on
+     * the few planets that have them, and just one. */
+    static const uint8_t sp_base[5] = { 0, 1, 2, 2, 3 };
+    bool blinker = (p_sector < GX_SECTORS && galaxy_has_blinker(p_sector));
     for (uint8_t i = 0; i < p_pop_init; i++) {
         creature_t *c = &creatures[i];
         c->active = 1;
-        c->species = (uint8_t)(sp_base + (rng_u8() % 3u));
-        if (c->species >= NUM_SPECIES) c->species = NUM_SPECIES - 1;
+        c->species = (uint8_t)(sp_base[p_level - 1] + (rng_u8() % 3u));
+        if (c->species > 4) c->species = 4;
+        if (i == 0 && blinker) c->species = 5;
         /* Place away from Ark */
         int16_t wx = (int16_t)((ARK_WX + 140 + i * 210 + (rng_u8() & 63)) & WORLD_MASK);
         c->wx = wx;
@@ -502,6 +525,48 @@ __attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, ui
 /* ------------------------------------------------------------------ */
 /* Update Subsystems                                                  */
 /* ------------------------------------------------------------------ */
+
+static void face_away(creature_t *c)
+{
+    c->dir = (wrap_dx(c->wx, shu_wx) >= 0) ? 1 : -1;
+}
+
+/* Lines into the lowest LOW_BAND, 0..LOW_BAND */
+static uint8_t lines_low(void)
+{
+    return (shu_y > PL_YMAX - LOW_BAND) ? (uint8_t)(shu_y - (PL_YMAX - LOW_BAND)) : 0;
+}
+
+/* The nerve is rolled once each time the shuttle comes over, so coming lower can only
+ * frighten a creature, never calm it. */
+static bool frightened(creature_t *c)
+{
+    int16_t dx = wrap_dx(c->wx, shu_wx);
+    if (shu_st != SHU_FLYING || shu_y < NEAR_Y || dx < -NEAR_X || dx > NEAR_X) {
+        c->nerve = 0;
+        return false;
+    }
+    if (c->nerve == 0) {
+        c->nerve = rng_u8();
+        if (c->nerve == 0) c->nerve = 1;
+    }
+    uint16_t menace = (uint16_t)(REACT_PCT + lines_low() * 4u);
+    return c->nerve <= menace;
+}
+
+/* The beam is about to take it: is it out of reach? A glider's bob and a skitterer's twitching
+ * are their own defence. */
+static bool dodges(creature_t *c)
+{
+    uint8_t low = lines_low();
+    if (low == 0 || c->state != 0 || c->species >= 4) return false;
+    if (c->dart > 0) return true;
+    if (!frightened(c) || rng_u8() >= (uint8_t)(low * DODGE_PCT)) return false;
+    face_away(c);
+    c->dart = DODGE_T;
+    c->turn = DODGE_T + 4;
+    return true;
+}
 
 static void update_shuttle_and_beam(void)
 {
@@ -656,6 +721,8 @@ static void update_shuttle_and_beam(void)
                 if (creatures[i].active == 1) {
                     int16_t dx = wrap_dx(creatures[i].wx, shu_wx);
                     if (dx >= -BEAM_HALF && dx <= BEAM_HALF && creatures[i].y > shu_y) {
+                        if (dodges(&creatures[i]))
+                            continue;
                         if (!voy_has_hold_room()) {
                             msg_flash(T("HOLDS FULL!"), C_RED, 45);
                         } else {
@@ -671,11 +738,8 @@ static void update_shuttle_and_beam(void)
                     if (crates[i].active == 1) {
                         int16_t dx = wrap_dx(crates[i].wx, shu_wx);
                         if (dx >= -BEAM_HALF && dx <= BEAM_HALF && crates[i].y > shu_y) {
-                            if (!crates[i].is_relic && !voy_has_hold_room()) {
-                                msg_flash(T("HOLDS FULL!"), C_RED, 45);
-                            } else {
-                                crates[i].active = 2;
-                            }
+                            /* Even with full holds, or the planet could never be cleared */
+                            crates[i].active = 2;
                             break;
                         }
                     }
@@ -745,22 +809,12 @@ static void update_creatures_and_crates(void)
         if (c->active != 1) continue;
 
         int16_t gy = ground_at(c->wx) - 12;
-        if (c->react_cd > 0) c->react_cd--;
-
-        /* Check low shuttle overhead (75% react chance) */
-        bool react = false;
-        if (shu_st == SHU_FLYING && c->react_cd == 0) {
-            int16_t dx = wrap_dx(c->wx, shu_wx);
-            if (dx >= -52 && dx <= 52 && shu_y >= 112) {
-                c->react_cd = 26;
-                if (rng_u8() < 192) react = true;
-            }
-        }
+        bool react = frightened(c);
 
         if (c->species == 4) {
             /* Glider: bobs mid-air, accelerates away when shuttle approaches */
-            if (react) {
-                c->dir = (wrap_dx(c->wx, shu_wx) >= 0) ? 1 : -1;
+            if (react && c->timer == 0) {
+                face_away(c);
                 c->timer = 30;
             }
             int8_t step = (c->timer > 0) ? (int8_t)(c->dir * 2) : c->dir;
@@ -783,17 +837,34 @@ static void update_creatures_and_crates(void)
             }
         } else {
             c->y = gy;
-            if (react) {
-                int8_t away = (wrap_dx(c->wx, shu_wx) >= 0) ? 1 : -1;
+            if (c->dart > 0) {
+                c->dart--;
+                if (c->turn > 0) c->turn--;
+                c->wx = (c->wx + c->dir * 3) & WORLD_MASK;
+                continue;
+            }
+            if (react && c->species != 5 && (c->species == 0 || lines_low() > 0)) {
+                /* Walkers always, and every kind under a very low shuttle: to and fro, not off */
+                c->timer = 0;
+                if (c->turn > 0) {
+                    c->turn--;
+                } else {
+                    c->turn = (uint8_t)(4u + (rng_u8() & 15u));
+                    c->dir = -c->dir;
+                    if (c->species == 1) {
+                        c->state = 1;
+                        c->vy = -3;
+                    }
+                }
+                c->wx = (c->wx + c->dir) & WORLD_MASK;
+                continue;
+            }
+            if (react && c->timer == 0) {
+                face_away(c);
                 if (c->species == 1) { /* Hopper leaps high away */
-                    c->dir = away;
                     c->state = 1;
                     c->vy = -4;
-                } else if (c->species == 0) { /* Walker reverses randomly & hurries */
-                    c->dir = (rng_u8() & 1u) ? away : -away;
-                    c->timer = 28;
                 } else { /* Runner / Dodger / Skitterer sprint away */
-                    c->dir = away;
                     c->timer = 36;
                 }
             }
@@ -834,11 +905,14 @@ static void update_creatures_and_crates(void)
 
 static void update_defenses(void)
 {
-    /* Step interval scales with planet level 1..5 */
-    uint8_t step_gap = (p_level >= 4) ? 1 : (uint8_t)(5 - p_level);
+    /* By the planet's level: 256ths of a line a frame (15, 15, 30, 45 and 60 lines a
+     * second), and the frames between pulses */
+    static const uint8_t sweep[5]  = { 64, 64, 128, 192, 255 };
+    static const uint8_t period[5] = { 150, 135, 120, 90, 60 };
     if (pulse_warn == 0 && pulse_on == 0) {
-        if (--gun_step_tm == 0) {
-            gun_step_tm = step_gap;
+        uint8_t was = gun_frac;
+        gun_frac += sweep[p_level - 1];
+        if (gun_frac < was) {
             if (gun_dwell > 0) {
                 gun_dwell--;
             } else {
@@ -871,10 +945,9 @@ static void update_defenses(void)
 
     if (--pulse_tm == 0) {
         pulse_warn = 24;
-        uint16_t base = (p_level >= 5) ? 45 : (uint16_t)(165 - p_level * 25);
+        uint8_t base = period[p_level - 1];
         /* Randomize 0.5x to 1.5x period so no line is safe to camp */
-        uint16_t half = base >> 1;
-        pulse_tm = (uint16_t)(half + (rng_u8() % (base + 1u)));
+        pulse_tm = (uint16_t)((base >> 1) + (rng_u8() % (base + 1u)));
     }
 }
 

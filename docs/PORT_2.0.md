@@ -42,19 +42,27 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
 
 ## A. Rules changed in 1.0 (all small)
 
-| | | Port now | 7800 |
+> A and B done 2026-12-23, by the 7800's rules, with tests (`tests/rules.py`, `planet_clear.txt`). As built: new voyages
+> get the 7800's ports, planets, nebulae and relic from a new generator (`GX_GEN_2`), 1.0's voyages keep theirs; 2 crates
+> a planet, and the beam lifts one even with full holds, or a planet couldn't be cleared; every galaxy, old ones too, has a
+> SKITTER planet (`g_gx.blink`). NEW VOYAGE asks before it replaces a voyage.
+>
+> **Not in this list, and still different from the 7800:** a planet has all its creatures out (4 less those taken); the
+> 7800 has 2-4, never more than are left.
+
+| | | Port before | 7800 |
 |---|---|---|---|
-| [ ] A1 | Planets | each sector 40% | **exactly two in every five sectors**, never a port, so there's always one near |
-| [ ] A2 | Nebulae outside safe space | 12% | 20% of what's left |
-| [ ] A3 | Starting credits | 200 | **500** |
-| [ ] A4 | Hull | to 200, 20 upgrades, 1,000 + 200 each | **to 250, 30 upgrades, 500 each**; REFIT's text too |
-| [ ] A5 | Holds upgrades | 3,000, then 6,000 | **1,000 each** |
-| [ ] A6 | Guns' sweep, lines a second, levels 1-5 | 15, 20, 30, 60, 60 | **15, 15, 30, 45, 60** |
-| [ ] A7 | Frames between pulses, levels 1-5 | 140, 115, 90, 65, 45 | **150, 135, 120, 90, 60** (still x 0.5 to 1.5 by chance) |
-| [ ] A8 | Creatures by level | from a band of three; blinkers (SKITTER) one in three at levels 4-5 | bands start at 0, 1, 2, 2, 3; **blinkers rare**: just one, on one level 4-5 planet in ten |
-| [ ] A9 | The Ark leaves a planet by itself | when all the creatures are caught | when **every creature and crate** is delivered, and never after the klaxon |
-| [ ] A10 | Gunships | park anywhere round the Ark, so they can fly over it | park between lanes **on the side they came in by** |
-| [ ] A11 | One-way warps | red in the sector view only | **red on the star chart and close-up** too |
+| [x] A1 | Planets | each sector 40% | **exactly two in every five sectors**, never a port, so there's always one near |
+| [x] A2 | Nebulae outside safe space | 12% | 20% of what's left |
+| [x] A3 | Starting credits | 200 | **500** |
+| [x] A4 | Hull | to 200, 20 upgrades, 1,000 + 200 each | **to 250, 30 upgrades, 500 each**; REFIT's text too |
+| [x] A5 | Holds upgrades | 3,000, then 6,000 | **1,000 each** |
+| [x] A6 | Guns' sweep, lines a second, levels 1-5 | 15, 20, 30, 60, 60 | **15, 15, 30, 45, 60** |
+| [x] A7 | Frames between pulses, levels 1-5 | 140, 115, 90, 65, 45 | **150, 135, 120, 90, 60** (still x 0.5 to 1.5 by chance) |
+| [x] A8 | Creatures by level | from a band of three; blinkers (SKITTER) one in three at levels 4-5 | bands start at 0, 1, 2, 2, 3; **blinkers rare**: just one, on one level 4-5 planet in ten |
+| [x] A9 | The Ark leaves a planet by itself | when all the creatures are caught | when **every creature and crate** is delivered, and never after the klaxon |
+| [x] A10 | Gunships | park anywhere round the Ark, so they can fly over it | park between lanes **on the side they came in by** |
+| [x] A11 | One-way warps | red in the sector view only | **red on the star chart and close-up** too |
 
 - **A8 needs a guarantee with it:** make sure every galaxy has a blinker planet, or about
   one in four can't earn PAIRS or SURVEY or finish the story (it was a bug in 1.0; the
@@ -64,16 +72,16 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
 
 ## B. After 1.0 (2026-11-30)
 
-- [ ] B1. **Encounters stop at wave 6**, but sectors 62-64 are always **wave 7**. DEEP RAID
+- [x] B1. **Encounters stop at wave 6**, but sectors 62-64 are always **wave 7**. DEEP RAID
   is a wave-7 encounter survived (now: wave 10). Change its text.
-- [ ] B2. **The Ark lost keeps about three in four** of the hull and hold upgrades (now:
+- [x] B2. **The Ark lost keeps about three in four** of the hull and hold upgrades (now:
   all lost). 7800: `gx_salv`.
-- [ ] B3. **The Relic pays 5,000** (now 2,000). See D5: selling it becomes a choice.
-- [ ] B4. **Creatures and a low shuttle.** Fright is a flat 75% now. On the 7800 it climbs
+- [x] B3. **The Relic pays 5,000** (now 2,000). See D5: selling it becomes a choice.
+- [x] B4. **Creatures and a low shuttle.** Fright is a flat 75% now. On the 7800 it climbs
   to certain over the lowest 16 lines, creatures there dart to and fro instead of running
   off, and may dodge the beam (up to 75% at the very bottom). Hugging the ground was the
   best way, and too easy. 7800: `pl_overhead`, `pl_dodge`; test on feel.
-- [ ] B5. **The Relic's rumour** names a sector one warp from it. The port prints its own
+- [x] B5. **The Relic's rumour** names a sector one warp from it. The port prints its own
   number less one, which may be nowhere near on the map.
 
 ## C. People and jobs (7800: `docs/QUESTS.md`, `story/people.txt`)

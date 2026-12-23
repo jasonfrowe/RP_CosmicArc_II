@@ -111,8 +111,6 @@ static void port_draw_row(uint8_t idx)
         uint8_t r = (uint8_t)(8 + i * 2);
         uint8_t need = (uint8_t)(voy_hull_max() - g_voy.energy);
         uint16_t ecost = (uint16_t)need * EN_PRICE[pt_tier];
-        uint16_t hcost = (uint16_t)(1000u + (uint16_t)g_voy.u_hull * 200u);
-        uint16_t ccost = (g_voy.u_holds == 0) ? 3000u : 6000u;
         txt_fill(1, r, 38, bg);
         txt_str(1, r, sel ? T(">") : T(" "), C_GOLD, bg);
         if (i == 0) {
@@ -122,11 +120,11 @@ static void port_draw_row(uint8_t idx)
         } else if (i == 1) {
             txt_str(2, r, T("HULL +5 MAX EN"), C_CYAN, bg);
             if (g_voy.u_hull >= EN_UPS_MAX) txt_str(24, r, T("MAXED"), C_GOLD, bg);
-            else { txt_str(23, r, T("$"), C_GOLD, bg); txt_num(24, r, hcost, 4, C_WHITE, bg); }
+            else { txt_str(23, r, T("$"), C_GOLD, bg); txt_num(24, r, HULL_COST, 4, C_WHITE, bg); }
         } else {
             txt_str(2, r, T("CARGO HOLDS +5"), C_CYAN, bg);
             if (g_voy.u_holds >= 2) txt_str(24, r, T("MAXED"), C_GOLD, bg);
-            else { txt_str(23, r, T("$"), C_GOLD, bg); txt_num(24, r, ccost, 4, C_WHITE, bg); }
+            else { txt_str(23, r, T("$"), C_GOLD, bg); txt_num(24, r, HOLDS_COST, 4, C_WHITE, bg); }
         }
     } else {
         static const char blbl[4][14] = {
@@ -137,6 +135,16 @@ static void port_draw_row(uint8_t idx)
         txt_str(1, r, sel ? T(">") : T(" "), C_GOLD, bg);
         txt_str(2, r, blbl[idx], C_WHITE, bg);
     }
+}
+
+/* The first sector the relic's warps reach */
+static uint8_t rumour_sector(void)
+{
+    for (uint8_t d = 0; d < 8; d++) {
+        int8_t nb = neighbor_sector(g_voy.relic_sec, d);
+        if (nb >= 0) return (uint8_t)nb;
+    }
+    return g_voy.relic_sec;
 }
 
 static void port_draw(void)
@@ -163,9 +171,8 @@ static void port_draw(void)
     if (pt_tab == 0) {
         txt_str(2, 6, T("GOOD       ACT  PRICE  STK  YOURS"), C_CYAN, C_PANEL);
         if (g_voy.relic_state == 0) {
-            uint8_t hint = (g_voy.relic_sec > 0) ? g_voy.relic_sec : 60;
-            txt_str(2, 16, T("RUMOUR: RELIC NEAR SECTOR "), C_MAGENTA, C_PANEL);
-            txt_num(28, 16, hint, 2, C_WHITE, C_PANEL);
+            txt_str(2, 16, T("STRANGE READINGS NEAR SECTOR "), C_MAGENTA, C_PANEL);
+            txt_num(31, 16, (uint32_t)rumour_sector() + 1, 2, C_WHITE, C_PANEL);
         } else if (g_voy.relic_state == 2) {
             txt_str(2, 16, T("THE OUTER-RIM RELIC IS SAFE!"), C_GREEN, C_PANEL);
         }
@@ -220,9 +227,9 @@ __attribute__((noinline)) void port_enter(void)
     /* Deliver Relic automatically if aboard! */
     if (g_voy.relic_state == 1) {
         g_voy.relic_state = 2;
-        g_voy.credits += 2000u;
+        g_voy.credits += RELIC_PAY;
         ach_check_all();
-        set_msg(T("RELIC DELIVERED! +$2000 CREDITS!"));
+        set_msg(T("RELIC DELIVERED! +$5000 CREDITS!"));
         sfx_player(SFX_FANFARE, SFX_PRI_TOP);
     }
 
@@ -366,15 +373,14 @@ __attribute__((noinline)) bool port_update(void)
                     }
                 }
             } else if (pt_sel == 1) {
-                uint16_t cost = (uint16_t)(1000u + (uint16_t)g_voy.u_hull * 200u);
                 if (g_voy.u_hull >= EN_UPS_MAX) {
                     set_msg(T("HULL ALREADY MAXED"));
                     sfx_player(SFX_DENY, SFX_PRI_LOW);
-                } else if (g_voy.credits < cost) {
+                } else if (g_voy.credits < HULL_COST) {
                     set_msg(T("NOT ENOUGH CREDITS"));
                     sfx_player(SFX_DENY, SFX_PRI_LOW);
                 } else {
-                    g_voy.credits -= cost;
+                    g_voy.credits -= HULL_COST;
                     g_voy.u_hull++;
                     g_voy.energy += EN_STEP;
                     ach_check_all();
@@ -382,15 +388,14 @@ __attribute__((noinline)) bool port_update(void)
                     sfx_player(SFX_FANFARE, SFX_PRI_EVENT);
                 }
             } else if (pt_sel == 2) {
-                uint16_t cost = (g_voy.u_holds == 0) ? 3000u : 6000u;
                 if (g_voy.u_holds >= 2) {
                     set_msg(T("CARGO HOLDS ALREADY MAXED"));
                     sfx_player(SFX_DENY, SFX_PRI_LOW);
-                } else if (g_voy.credits < cost) {
+                } else if (g_voy.credits < HOLDS_COST) {
                     set_msg(T("NOT ENOUGH CREDITS"));
                     sfx_player(SFX_DENY, SFX_PRI_LOW);
                 } else {
-                    g_voy.credits -= cost;
+                    g_voy.credits -= HOLDS_COST;
                     g_voy.u_holds++;
                     ach_check_all();
                     set_msg(T("CARGO HOLDS EXPANDED (+5)"));

@@ -6,8 +6,9 @@ tap z 25
 expect g_mode 1
 expect voy.sector 0
 expect voy.stardate 1 0
-expect voy.credits 200 0 0 0
-expect voy.galaxy_gen 1
+# 500 credits, and the 7800's galaxy
+expect voy.credits 0xF4 1 0 0
+expect voy.galaxy_gen 2
 expect save_failed 0
 shot "{out}/sector.png"
 tap s 5

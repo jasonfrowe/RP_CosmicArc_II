@@ -13,9 +13,109 @@
 /* it would move every sector of the voyages saved with it.           */
 /* ------------------------------------------------------------------ */
 
+/* GX_GEN_1X: 1.0's ports, planets and nebulae. Returns the relic's sector. */
+static uint8_t place_1x(void)
+{
+    /* Place 11 Starports: 0 (BBB), 2 more safe (1st SSS), 2 core, 3 mid, 3 outer */
+    uint8_t pcnt = 0;
+    /* Port 0: Home sector 0, class 0 (BBB = buys all 3) */
+    g_gx.info[0] |= GT_PORT | (0u << 2);
+    g_gx.port_sec[pcnt++] = 0;
+
+    static const uint8_t p_lo[10] = { 1, 1, 10, 10, 15, 15, 15, 40, 40, 40 };
+    static const uint8_t p_hi[10] = { 9, 9, 14, 14, 39, 39, 39, 63, 63, 63 };
+    for (uint8_t i = 0; i < 10; i++) {
+        uint8_t s;
+        for (uint8_t tries = 0; tries < 64; tries++) {
+            s = (uint8_t)(p_lo[i] + (rng_u8() % (uint8_t)(p_hi[i] - p_lo[i] + 1u)));
+            if ((g_gx.info[s] & 3u) == GT_EMPTY) break;
+        }
+        uint8_t cls;
+        if (i == 0) cls = 7; /* SSS: sells everything in Safe Space */
+        else cls = (uint8_t)(1u + (rng_u8() % 6u)); /* mixed B/S */
+        g_gx.info[s] |= (uint8_t)(GT_PORT | (cls << 2));
+        g_gx.port_sec[pcnt++] = s;
+    }
+
+    /* Populate remaining sectors: 40% planets, 12% nebulae (outside safe) */
+    uint8_t relic_cand = 40;
+    for (uint8_t s = 1; s < GX_SECTORS; s++) {
+        if ((g_gx.info[s] & 3u) != GT_EMPTY) continue;
+        uint8_t r = rng_u8();
+        if (r < 102) { /* 40% planet */
+            uint8_t w = rng_u8() % NUM_WORLDS;
+            uint8_t easy = (rng_u8() & 1u) ? 0x20u : 0u;
+            g_gx.info[s] |= (uint8_t)(GT_PLANET | (w << 2) | easy);
+            if (s >= 40) relic_cand = s;
+        } else if (r < 133 && s >= 10) { /* 12% nebula */
+            g_gx.info[s] |= GT_NEBULA;
+        }
+    }
+
+    /* Ensure relic sits on an Outer Rim planet */
+    if ((g_gx.info[relic_cand] & 3u) != GT_PLANET) {
+        g_gx.info[60] = (uint8_t)((TIER_OUTER << 6) | GT_PLANET | ((rng_u8() % NUM_WORLDS) << 2));
+        relic_cand = 60;
+    }
+    return relic_cand;
+}
+
+static uint8_t place_port(uint8_t lo, uint8_t span, uint8_t cls)
+{
+    uint8_t s;
+    do {
+        s = (uint8_t)(lo + rng_u8() % span);
+    } while (sec_type(s) == GT_PORT);
+    g_gx.info[s] = (uint8_t)((g_gx.info[s] & 0xC0u) | GT_PORT | (cls << 2));
+    return s;
+}
+
+/* GX_GEN_2: the 7800's (sector.asm, gx_new). Returns the relic's sector. */
+static uint8_t place_2(void)
+{
+    /* 20% nebulae, outside safe space. A port or a planet may replace one. */
+    for (uint8_t s = 10; s < GX_SECTORS; s++)
+        if (rng_u8() < 51)
+            g_gx.info[s] |= GT_NEBULA;
+
+    /* Home buys everything, the first of safe space's others sells everything: a trade to
+     * start on. The rest are spread out, all the way to the rim. */
+    static const uint8_t p_from[10] = { 1, 1, 10, 10, 15, 23, 31, 40, 48, 56 };
+    static const uint8_t p_span[10] = { 9, 9,  5,  5,  8,  8,  9,  8,  8,  8 };
+    g_gx.port_sec[0] = place_port(0, 1, 0);
+    for (uint8_t i = 0; i < 10; i++)
+        g_gx.port_sec[i + 1] = place_port(p_from[i], p_span[i], (i == 0) ? 7 : (rng_u8() & 7u));
+
+    /* Two planets in every five sectors (and in the last four), half of them a level easier */
+    for (uint8_t five = 0; five < GX_SECTORS; five += 5) {
+        uint8_t span = (GX_SECTORS - five < 5) ? (uint8_t)(GX_SECTORS - five) : 5;
+        for (uint8_t n = 0; n < 2; ) {
+            uint8_t s = (uint8_t)(five + rng_u8() % span);
+            uint8_t t = sec_type(s);
+            if (t == GT_PORT || t == GT_PLANET) continue;
+            uint8_t w = rng_u8() % NUM_WORLDS;
+            uint8_t easy = (rng_u8() & 1u) ? 0x20u : 0u;
+            g_gx.info[s] = (uint8_t)((g_gx.info[s] & 0xC0u) | GT_PLANET | (w << 2) | easy);
+            n++;
+        }
+    }
+
+    /* The relic: the first outer-rim planet from a random place on */
+    uint8_t r = (uint8_t)(rng_u8() % 24u);
+    while (sec_type((uint8_t)(40 + r)) != GT_PLANET)
+        r = (uint8_t)((r + 1) % 24u);
+    return (uint8_t)(40 + r);
+}
+
+static bool any_blinker(void)
+{
+    for (uint8_t s = 0; s < GX_SECTORS; s++)
+        if (galaxy_has_blinker(s)) return true;
+    return false;
+}
+
 __attribute__((noinline)) void galaxy_generate(uint32_t seed, uint8_t gen)
 {
-    (void)gen; /* GX_GEN_1X is the only one so far */
     uint32_t saved_rng = rng_state();
     rng_seed(seed ? seed : 0xCA206502u);
 
@@ -136,49 +236,15 @@ __attribute__((noinline)) void galaxy_generate(uint32_t seed, uint8_t gen)
         g_gx.danger[s] = d;
     }
 
-    /* Place 11 Starports: 0 (BBB), 2 more safe (1st SSS), 2 core, 3 mid, 3 outer */
-    uint8_t pcnt = 0;
-    /* Port 0: Home sector 0, class 0 (BBB = buys all 3) */
-    g_gx.info[0] |= GT_PORT | (0u << 2);
-    g_gx.port_sec[pcnt++] = 0;
-
-    static const uint8_t p_lo[10] = { 1, 1, 10, 10, 15, 15, 15, 40, 40, 40 };
-    static const uint8_t p_hi[10] = { 9, 9, 14, 14, 39, 39, 39, 63, 63, 63 };
-    for (uint8_t i = 0; i < 10; i++) {
-        uint8_t s;
-        for (uint8_t tries = 0; tries < 64; tries++) {
-            s = (uint8_t)(p_lo[i] + (rng_u8() % (uint8_t)(p_hi[i] - p_lo[i] + 1u)));
-            if ((g_gx.info[s] & 3u) == GT_EMPTY) break;
-        }
-        uint8_t cls;
-        if (i == 0) cls = 7; /* SSS: sells everything in Safe Space */
-        else cls = (uint8_t)(1u + (rng_u8() % 6u)); /* mixed B/S */
-        g_gx.info[s] |= (uint8_t)(GT_PORT | (cls << 2));
-        g_gx.port_sec[pcnt++] = s;
-    }
-
-    /* Populate remaining sectors: 40% planets, 12% nebulae (outside safe) */
-    uint8_t relic_cand = 40;
-    for (uint8_t s = 1; s < GX_SECTORS; s++) {
-        if ((g_gx.info[s] & 3u) != GT_EMPTY) continue;
-        uint8_t r = rng_u8();
-        if (r < 102) { /* 40% planet */
-            uint8_t w = rng_u8() % NUM_WORLDS;
-            uint8_t easy = (rng_u8() & 1u) ? 0x20u : 0u;
-            g_gx.info[s] |= (uint8_t)(GT_PLANET | (w << 2) | easy);
-            if (s >= 40) relic_cand = s;
-        } else if (r < 133 && s >= 10) { /* 12% nebula */
-            g_gx.info[s] |= GT_NEBULA;
-        }
-    }
-
-    /* Ensure relic sits on an Outer Rim planet */
-    if ((g_gx.info[relic_cand] & 3u) != GT_PLANET) {
-        g_gx.info[60] = (uint8_t)((TIER_OUTER << 6) | GT_PLANET | ((rng_u8() % NUM_WORLDS) << 2));
-        relic_cand = 60;
-    }
+    uint8_t relic = (gen == GX_GEN_1X) ? place_1x() : place_2();
     if (g_voy.relic_sec == 0)
-        g_voy.relic_sec = relic_cand;
+        g_voy.relic_sec = relic;
+
+    /* Without a SKITTER somewhere, nobody could finish PAIRS or SURVEY. Any ten in a row
+     * reach every sector. (Not saved: the seed gives the same one again.) */
+    g_gx.blink = (uint8_t)(seed % 10u);
+    for (uint8_t tries = 0; tries < 10 && !any_blinker(); tries++)
+        g_gx.blink++;
 
     spr_hide_all();
     rng_seed(saved_rng);

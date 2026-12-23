@@ -1,0 +1,214 @@
+"""Tests of the rules that need many tries, or some arithmetic: galaxies, encounters, creatures, guns."""
+
+import json
+import shutil
+import struct
+import zlib
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from saves import DAT, HEAD, LOAD, MAP, PICK, Sav, start
+from voyage import SIZE, offset
+
+HERE = Path(__file__).resolve().parent
+SPACE, PLANET = 4, 5
+EMPTY, PORT, PLANETS, NEBULA = range(4)
+GX_SIZE = 268
+CREATURE = 13                       # sizeof(creature_t)
+SEEDS = [(i * 0x9E3779B1 + 1) & 0xFFFFFFFF for i in range(24)]
+
+
+def new_galaxy(rom, out, sav, seed):
+    """Have the game make the 2.0 galaxy of a seed: (what went wrong, g_gx, the relic's sector)."""
+    from run import play
+    s = Sav(sav)
+    v = bytearray(s.read(DAT)[HEAD:])
+    v[4:8] = struct.pack("<I", seed)
+    v[offset("relic_sec")] = 0      # so that the generator chooses it
+    v[offset("galaxy_gen")] = 2
+    a, b = 1, 0
+    for x in v:
+        a = (a + x) & 255
+        b = (b + a) & 255
+    s.write(DAT, HEAD - 2, bytes([a, b]))
+    s.write(DAT, HEAD, bytes(v))
+    bad, d = play(LOAD + PICK[0] + f"expect g_mode {MAP}\ndump g_gx {GX_SIZE}\ndump voy.relic_sec 1\n", rom, out, sav)
+    return bad, bytes(d[1]) if not bad else b"", d[2][0] if not bad else 0
+
+
+def converted(rom, out):
+    from run import play
+    sav = start(out, "base")
+    return play(LOAD + PICK[0] + f"expect g_mode {MAP}\n", rom, out, sav)[0], sav
+
+
+def level(gx, s):
+    lv = 1 + sum(s >= n for n in (10, 16, 28, 44))
+    return max(1, lv - bool(gx[128 + s] & 0x20))
+
+
+def galaxies(rom, out):
+    """2.0's galaxies: the 7800's rules, and each seed's stays as it was when 2.0 came out."""
+    bad, base = converted(rom, out)
+    if bad:
+        return bad
+
+    def one(seed):
+        sav = out / f"{seed:08x}.sav"
+        shutil.copyfile(base, sav)
+        return seed, new_galaxy(rom, out, sav, seed)
+
+    kept = HERE / "galaxies_2.json"
+    want = json.loads(kept.read_text()) if kept.exists() else {}
+    crcs, nebulae, relics = {}, 0, set()
+    with ThreadPoolExecutor(4) as pool:
+        for seed, (b, gx, relic) in pool.map(one, SEEDS):
+            if b:
+                bad += b
+                continue
+            kind = [i & 3 for i in gx[128:192]]
+            ports, blink = sorted(gx[256:267]), gx[267]
+
+            def check(ok, what):
+                if not ok:
+                    bad.append(f"seed {seed:08x}: {what}")
+            check([s for s in range(64) if kind[s] == PORT] == ports and len(set(ports)) == 11, "ports")
+            check(all(kind[a:a + 5].count(PLANETS) == 2 for a in range(0, 64, 5)), "not two planets in every five sectors")
+            check(NEBULA not in kind[:10], "a nebula in safe space")
+            check(all(any(lo <= p < hi for p in ports) for lo, hi in
+                      ((15, 23), (23, 31), (31, 40), (40, 48), (48, 56), (56, 64))), "ports not spread out")
+            check(kind[relic] == PLANETS and relic >= 40, "the relic isn't on an outer-rim planet")
+            check(any(kind[s] == PLANETS and level(gx, s) >= 4 and (s + blink) % 10 == 0 for s in range(64)), "no SKITTER")
+            nebulae += kind.count(NEBULA)
+            relics.add(relic)
+            crcs[f"{seed:08x}"] = zlib.crc32(gx)
+    if not bad and not 3 <= nebulae / len(SEEDS) <= 9:
+        bad.append(f"{nebulae / len(SEEDS):.1f} nebulae a galaxy")
+    if len(relics) < 8:
+        bad.append(f"the relic is only ever in {sorted(relics)}")
+    if want and crcs != want:
+        bad.append("not the galaxies 2.0 came out with")
+    (out / "galaxies_2.json").write_text(json.dumps(crcs, indent=1) + "\n")
+    return bad
+
+
+def encounters(rom, out):
+    """No stronger than wave 6, but always wave 7 in sectors 62-64."""
+    from run import play
+    bad, base = converted(rom, out)
+    met = []
+
+    def one(job):
+        sector, wait = job
+        sav = out / f"s{sector}_{wait}.sav"
+        shutil.copyfile(base, sav)
+        # into port at home, then leave it as if it were in another sector
+        b, d = play(LOAD + PICK[0] + "poke voy.sector 0\ntap q 15\ntap x 15\ntap z 25\nexpect g_mode 2\n"
+                    + f"run {wait}\npoke voy.sector {sector}\ntap x 25\ndump g_mode 1\ndump s_wave 1\ndump g_gx+{192 + sector} 1\n",
+                    rom, out, sav)
+        return sector, b, d
+    with ThreadPoolExecutor(4) as pool:
+        for sector, b, d in pool.map(one, [(s, w) for s in (45, 58, 60, 61, 62, 63) for w in (1, 8, 15, 23)]):
+            bad += b
+            if b or d[1][0] != SPACE:
+                continue
+            wave, danger = d[2][0], d[3][0]
+            met.append(sector)
+            ok = wave == 7 if sector >= 61 else wave in (min(danger, 6), min(danger + 1, 6))
+            if not ok:
+                bad.append(f"sector {sector + 1}, {danger} jumps out: wave {wave}")
+    if not bad and (len(met) < 8 or not {61, 62, 63} & set(met)):
+        bad.append(f"too few encounters to tell: {met}")
+    return bad
+
+
+QUICK = "run 20\ntap w 5\ntap z {wait}\n" + f"expect g_mode {PLANET}\n"
+
+
+def creatures(rom, out):
+    """Low over it, a creature may dodge the beam: never high up, mostly at the bottom."""
+    from run import play
+    bad, taken = [], {}
+
+    def one(job):
+        y, wait = job
+        # A walker right under the shuttle, away from the others; the guns stopped; the beam on.
+        c = "g_arena+128"
+        b, d = play(QUICK.format(wait=wait) + "poke pulse_tm 0xFF 0x7F\npoke g_arena+141 0\npoke g_arena+154 0\n"
+                    "poke g_arena+167 0\npoke g_arena+192 0\npoke g_arena+198 0\n"
+                    f"poke shu_wx 0x90 0\npoke shu_y {y} 0\npoke shu_st 2\n"
+                    f"poke {c} 1 0 0 1 0 0 0 0 0x90 0\npress z\nrun 3\ndump {c} 1\nrelease z\n",
+                    rom, out, out / f"c{y}_{wait}.sav", seed=wait)
+        return y, b, d
+    jobs = [(y, w) for y in (150, 172) for w in range(100, 116)]
+    with ThreadPoolExecutor(4) as pool:
+        for y, b, d in pool.map(one, jobs):
+            bad += b
+            if not b:
+                taken.setdefault(y, []).append(d[1][0] == 2)
+    if not bad and not all(taken[150]):
+        bad.append("one dodged the beam high up")
+    if not bad and not 1 <= sum(taken[172]) <= 12:
+        bad.append(f"at the bottom, {sum(taken[172])} of 16 taken in 3 frames")
+    return bad
+
+
+def skitters(rom, out):
+    """One SKITTER on a planet that has them, none on another; and the kinds a level has."""
+    from run import play
+    bad, base = converted(rom, out)
+    # (sector, its level, the kinds there): g_gx.blink is set to 0, so sector 50 has one
+    for sector, skitter, kinds in ((50, 1, (3, 4)), (51, 0, (3, 4)), (20, 0, (2, 3, 4)), (12, 0, (1, 2, 3)), (5, 0, (0, 1, 2))):
+        sav = out / f"k{sector}.sav"
+        shutil.copyfile(base, sav)
+        b, d = play(LOAD + PICK[0] + f"poke voy.sector {sector}\npoke g_gx+{128 + sector} 2\npoke g_gx+267 0\n"
+                    f"poke voy.planet_miss+{sector} 0\ntap q 15\ntap x 15\ntap z 30\nexpect g_mode {PLANET}\n"
+                    f"dump g_arena+128 {4 * CREATURE}\n", rom, out, sav)
+        bad += b
+        if not b:
+            got = d[1][1::CREATURE]
+            if got.count(5) != skitter or any(k not in kinds for k in got if k != 5):
+                bad.append(f"sector {sector + 1}: kinds {got}")
+    return bad
+
+
+def guns(rom, out):
+    """The guns' sweep, in lines a second, by the planet's level."""
+    from run import play
+    bad = []
+    for lv, lines in enumerate((15, 15, 30, 45, 60), 1):
+        b, d = play(QUICK.format(wait=120) + f"poke p_level {lv}\npoke pulse_tm 0xFF 0x7F\npoke gun_y 104 0\npoke gun_dir 1\n"
+                    "poke gun_dwell 0\ndump gun_y 1\nrun 60\ndump gun_y 1\n", rom, out, out / "g.sav")
+        bad += b
+        if not b and abs(d[2][0] - d[1][0] - lines) > 1:
+            bad.append(f"level {lv}: {d[2][0] - d[1][0]} lines in a second, not {lines}")
+    return bad
+
+
+def gunships(rom, out):
+    """A gunship parks on the side it came in by, so it never flies over the Ark."""
+    from run import play
+    bad, seen = [], 0
+    for wait in (60, 67, 75, 83):
+        shots = "dump pirates 78\nrun 15\n" * 26
+        b, d = play(f"run 20\ntap s 5\ntap s 5\ntap z {wait}\nexpect g_mode {SPACE}\nrun 90\npoke voy.energy 100\n"
+                    "poke s_raiders_left 0\npoke s_guns_left 1\npoke s_pirate_tm 0 0\npoke s_rocks_left 0\nrun 3\n" + shots,
+                    rom, out, out / "p.sav")
+        bad += b
+        if b:
+            continue
+        for f in d[1:]:  # the first pirate, the gunship
+            t, x, y = f[0], *struct.unpack_from("<hh", bytes(f), PIRATE_XY)
+            if t == 2:
+                seen += 1
+                if abs(x / FP - 160) < 34 and abs(y / FP - 128) < 18:
+                    bad.append(f"over the Ark at {x // FP}, {y // FP}")
+                    break
+    if not bad and seen < 40:
+        bad.append(f"only {seen} sightings")
+    return bad
+
+
+TESTS = {"galaxies": galaxies, "encounters": encounters, "creatures": creatures, "skitters": skitters,
+         "guns": guns, "gunships": gunships}
+PIRATE_XY, FP = 5, 16      # x in pirate_t, and what a pixel is there

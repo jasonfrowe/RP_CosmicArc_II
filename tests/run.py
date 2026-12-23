@@ -15,7 +15,7 @@ A test is tests/<name>.txt, an emulator script with a few commands more:
 
 "save FILE" at the top starts it with a copy of that save file. {out} is the folder for
 screenshots. Each run has a save file of its own. The tests of saves themselves, which edit
-the save file between runs, are in saves.py.
+the save file between runs, are in saves.py, and rules that need many tries in rules.py.
 """
 
 import argparse
@@ -34,7 +34,10 @@ from voyage import offset  # noqa: E402
 
 
 def variable(name):
-    return f"g_voy+{offset(name[4:])}" if name.startswith("voy.") else name
+    if not name.startswith("voy."):
+        return name
+    field, _, more = name[4:].partition("+")
+    return f"g_voy+{offset(field) + int(more or 0)}"
 
 
 def expand(lines):
@@ -125,6 +128,7 @@ def script_test(path):
 
 
 def main():
+    import rules
     import saves
     ap = argparse.ArgumentParser(description="Run the tests.")
     ap.add_argument("names", nargs="*", help="tests to run, by name (default: all)")
@@ -133,7 +137,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
-    tests = {p.stem: script_test(p) for p in sorted(HERE.glob("*.txt"))} | saves.TESTS
+    tests = {p.stem: script_test(p) for p in sorted(HERE.glob("*.txt"))} | saves.TESTS | rules.TESTS
     if args.list:
         print("\n".join(tests))
         return

@@ -95,6 +95,13 @@ static void fmt_port_class(char *out, uint8_t cls)
     out[3] = '\0';
 }
 
+/* A warp from sector s in direction d: is there no way back? */
+static bool is_one_way(uint8_t s, uint8_t d)
+{
+    int8_t nb = neighbor_sector(s, d);
+    return nb >= 0 && !(g_gx.warp[nb] & (uint8_t)(1u << ((d + 4u) & 7u)));
+}
+
 static void draw_sector_item(uint8_t i)
 {
     uint8_t s = g_voy.sector;
@@ -113,7 +120,7 @@ static void draw_sector_item(uint8_t i)
                 can ? C_GREEN : C_DIM, bg);
     } else {
         uint8_t d = mv_item_dir[i];
-        bool oneway = !(g_gx.warp[it] & (uint8_t)(1u << ((d + 4u) & 7u)));
+        bool oneway = is_one_way(s, d);
         txt_str(4, row, T("WARP "), C_GREY, bg);
         txt_str(9, row, dir_lbl[d], C_GOLD, bg);
         txt_str(12, row, oneway ? T("-> SEC ") : T("-- SEC "), oneway ? C_RED : C_DIM, bg);
@@ -257,10 +264,16 @@ static void draw_chart_cursor(uint8_t cx, uint8_t cy, bool show)
 static void chart_set_diag(uint8_t col, uint8_t row, uint8_t tile)
 {
     uint8_t cur = chart_bg_get(col, row);
-    if ((cur == HT_CH_DR && tile == HT_CH_DL) || (cur == HT_CH_DL && tile == HT_CH_DR))
-        chart_bg_tile(col, row, HT_CH_X);
-    else if (cur == HT_CH_EMPTY_T)
+    if (cur == HT_CH_EMPTY_T) {
         chart_bg_tile(col, row, tile);
+        return;
+    }
+    bool cur_dr = (cur == HT_CH_DR || cur == HT_CH_RDR), cur_dl = (cur == HT_CH_DL || cur == HT_CH_RDL);
+    bool new_dr = (tile == HT_CH_DR || tile == HT_CH_RDR);
+    if (!(new_dr ? cur_dl : cur_dr))
+        return; /* the same lane from its other end, or both drawn already */
+    bool red_dr = (cur == HT_CH_RDR || tile == HT_CH_RDR), red_dl = (cur == HT_CH_RDL || tile == HT_CH_RDL);
+    chart_bg_tile(col, row, red_dr ? (red_dl ? HT_CH_X_RR : HT_CH_X_RDR) : (red_dl ? HT_CH_X_RDL : HT_CH_X));
 }
 
 static bool is_reachable_neighbor(uint8_t dest)
@@ -322,6 +335,9 @@ static void draw_star_chart(void)
     static const uint8_t d_tile[8] = {
         HT_CH_V, HT_CH_DL, HT_CH_H, HT_CH_DR, HT_CH_V, HT_CH_DL, HT_CH_H, HT_CH_DR
     };
+    static const uint8_t d_red[8] = {
+        HT_CH_RV, HT_CH_RDL, HT_CH_RH, HT_CH_RDR, HT_CH_RV, HT_CH_RDL, HT_CH_RH, HT_CH_RDR
+    };
     for (uint8_t s = 0; s < GX_SECTORS; s++) {
         if (!(g_voy.visited[s] & 1u)) continue;
         int8_t cx = (int8_t)(g_gx.cell[s] & 0x0Fu);
@@ -335,8 +351,9 @@ static void draw_star_chart(void)
             if (nx < 0 || nx >= GX_GRID_W || ny < 0 || ny >= GX_GRID_H) continue;
             uint8_t tx = (uint8_t)(sx + gdx[d]);
             uint8_t ty = (uint8_t)(sy + gdy[d]);
-            if (gdx[d] && gdy[d]) chart_set_diag(tx, ty, d_tile[d]);
-            else chart_bg_tile(tx, ty, d_tile[d]);
+            uint8_t tile = is_one_way(s, d) ? d_red[d] : d_tile[d];
+            if (gdx[d] && gdy[d]) chart_set_diag(tx, ty, tile);
+            else chart_bg_tile(tx, ty, tile);
         }
     }
 
@@ -366,6 +383,7 @@ static void draw_star_chart(void)
     txt_box(0, 21, 40, 6, C_CYAN, C_PANEL);
     draw_chart_inspect();
 
+    txt_center(27, T("RED LANE: ONE WAY ONLY"), C_RED, C_TRANS);
     txt_center(28, T("GOLD:ARK  CYAN:PORT  GRN:PLANET  MAG:NEB"), C_GREY, C_TRANS);
     txt_center(29, T("A:WARP   B:BACK   L1/R1:PAGES"), C_DIM, C_TRANS);
 }
@@ -402,7 +420,7 @@ static void draw_closeup_chart(void)
                 if (!(w & (uint8_t)(1u << d))) continue;
                 int8_t nrx = (int8_t)rx + gdx[d], nry = (int8_t)ry + gdy[d];
                 if (nrx < 0 || nrx >= 5 || nry < 0 || nry >= 5) continue;
-                uint8_t col = (d & 1u) ? C_TEAL : C_CYAN;
+                uint8_t col = is_one_way((uint8_t)s, d) ? C_RED : ((d & 1u) ? C_TEAL : C_CYAN);
                 txt_put((uint8_t)(sx + cz_x1[d]), (uint8_t)(sy + cz_y1[d]), cz_ch[d], col, C_TRANS);
                 txt_put((uint8_t)(sx + cz_x2[d]), (uint8_t)(sy + cz_y2[d]), cz_ch[d], col, C_TRANS);
             }
@@ -437,6 +455,7 @@ static void draw_closeup_chart(void)
         }
     }
 
+    txt_center(28, T("RED LANE: ONE WAY ONLY"), C_RED, C_TRANS);
     txt_center(29, T("B:BACK TO SECTOR     L1/R1:PAGES"), C_DIM, C_TRANS);
 }
 

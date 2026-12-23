@@ -8,6 +8,8 @@ expect g_mode 1
 # the voyage was saved at a planet
 tap z 90
 expect g_mode 5
+# a quarter of the upgrades go with it: 20 to 15
+poke voy.u_hull 20
 poke p_timer 2 0
 poke p_state 4
 run 130
@@ -15,5 +17,7 @@ expect g_mode 6
 tap z 30
 expect g_mode 1
 expect voy.sector 0
+expect voy.u_hull 15
+expect voy.energy 175
 expect save_failed 0
 shot "{out}/home.png"

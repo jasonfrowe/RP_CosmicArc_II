@@ -46,12 +46,22 @@ typedef enum {
 
 #define EN_BASE       100
 #define EN_STEP       5
-#define EN_TOP        200
-#define EN_UPS_MAX    20
+#define EN_TOP        250 /* near a uint8_t's top: add in 16 bits */
+#define EN_UPS_MAX    30
+#define HULL_COST     500
+#define HOLDS_COST    1000
+#define CREDITS_START 500
+#define RELIC_PAY     5000
+
+/* Encounters: the strongest wave, but always WV_TOP in the last WV_TOPN sectors (DEEP RAID) */
+#define WV_MAX        6
+#define WV_TOP        7
+#define WV_TOPN       3
 
 /* Galaxy generators (voyage_t's galaxy_gen). A saved voyage keeps the one that made it. */
 #define GX_GEN_1X     1 /* 1.0's */
-#define GX_GEN_NEW    GX_GEN_1X /* what a new voyage gets */
+#define GX_GEN_2      2 /* 2.0's: the 7800's rules for ports, planets and nebulae */
+#define GX_GEN_NEW    GX_GEN_2 /* what a new voyage gets */
 
 /* Achievement bit indices (16 total) */
 #define ACH_PAIRS     0
@@ -85,7 +95,7 @@ typedef struct {
     uint32_t credits;     /* Credits aboard Ark */
     uint32_t bank;        /* Credits in Safe Space bank (survives loss) */
     uint8_t  energy;      /* Current Ark energy (0..hull_max) */
-    uint8_t  u_hull;      /* Hull upgrades 0..20 (+5 max energy each) */
+    uint8_t  u_hull;      /* Hull upgrades 0..30 (+5 max energy each) */
     uint8_t  u_holds;     /* Hold upgrades 0..2 (10, 15, 20 holds) */
     uint8_t  ore;         /* Fuel Ore in holds */
     uint8_t  org;         /* Organics in holds */
@@ -114,7 +124,8 @@ typedef struct {
     uint8_t cell[GX_SECTORS];   /* row * 16 + col */
     uint8_t info[GX_SECTORS];   /* bits 0-1: type, 2-4: class/world, 5: easier, 6-7: tier */
     uint8_t danger[GX_SECTORS]; /* Jumps back to safe space (encounter wave strength) */
-    uint8_t port_sec[PT_NPORTS];/* Sector index of each port 0..10 */
+    uint8_t port_sec[PT_NPORTS];/* Sector index of each port 0..10. Not in order */
+    uint8_t blink;              /* Which level 4-5 planets have a SKITTER: see galaxy_has_blinker() */
 } galaxy_t;
 
 extern game_mode_t g_mode;

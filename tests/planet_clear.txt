@@ -1,0 +1,41 @@
+# The Ark leaves a planet by itself once everything's aboard, crates too, and not after the klaxon.
+run 20
+tap w 5
+tap z 120
+expect g_mode 5
+# all caught, and the second crate on its way in: but the first is still out there
+poke p_caught 4
+poke g_arena+128 0
+poke g_arena+141 0
+poke g_arena+154 0
+poke g_arena+167 0
+poke g_arena+198 3 0
+poke shu_cargo 2
+poke shu_cargo_idx 1
+poke shu_y 78 0
+poke shu_st 3
+run 5
+expect shu_st 0
+expect g_arena+198 0
+expect p_state 1
+# the first aboard, but the klaxon has gone
+poke storm_phase 1
+poke g_arena+192 3
+poke shu_cargo 2
+poke shu_cargo_idx 0
+poke shu_y 78 0
+poke shu_st 3
+run 5
+expect p_state 1
+# and before it
+poke storm_phase 0
+poke g_arena+192 3
+poke shu_cargo 2
+poke shu_cargo_idx 0
+poke shu_y 78 0
+poke shu_st 3
+run 5
+expect p_state 2
+shot "{out}/clear.png"
+run 200
+expect g_mode 0

@@ -120,9 +120,9 @@
 
 #define TILES_HUD_W 8u
 #define TILES_HUD_H 8u
-#define TILES_HUD_FRAMES 49u
+#define TILES_HUD_FRAMES 56u
 #define TILES_HUD_FRAME_BYTES 32u
-#define TILES_HUD_TOTAL_BYTES 1568u
+#define TILES_HUD_TOTAL_BYTES 1792u
 
 #define PAL_HUD 0u
 #define PAL_ARK 1u

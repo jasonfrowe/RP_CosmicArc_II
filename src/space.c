@@ -59,6 +59,7 @@
 
 #define R_RAID      84
 #define R_GUN       98
+#define GUN_NEAR    48  /* this near its spot a gunship heads straight in: turning, it could circle it */
 #define R_AVOID     44
 #define PSHOT_DMG   6
 #define PSHOT_FDMG  16
@@ -351,7 +352,9 @@ static bool spawn_pirate(uint8_t type)
             p->x = TO_FP(sx);
             p->y = TO_FP(sy);
             p->ang = atan2_u8(ARK_CY - sy, ARK_CX - sx);
-            p->orbit = (type == PR_GUN) ? (uint8_t)((rng_u8() & 0xE0u) + 16u) : p->ang;
+            /* A gunship parks between the two lanes nearest the way it came in: anywhere
+             * else, it would fly over the Ark to get there. */
+            p->orbit = (type == PR_GUN) ? (uint8_t)(((p->ang ^ 0x80u) & 0xE0u) + 16u) : p->ang;
             p->timer = (type == PR_GUN) ? 60 : (uint8_t)(40 + (rng_u8() & 63u));
             p->vx = p->vy = 0;
             return true;
@@ -682,8 +685,10 @@ static void update_pirates(void)
         } else if (p->type == PR_GUN) {
             int16_t tx = ARK_CX + ((cos256(p->orbit) * R_GUN) >> 8);
             int16_t ty = ARK_CY + ((sin256(p->orbit) * R_GUN) >> 8);
-            if (hypot_u16(tx - px, ty - py) > 8) {
+            uint16_t far = hypot_u16(tx - px, ty - py);
+            if (far > 8) {
                 want = atan2_u8(ty - py, tx - px);
+                if (far < GUN_NEAR) p->ang = want;
             } else {
                 spd = 0;
                 if (p->timer > 0) {
@@ -985,7 +990,7 @@ static void update_spawner(void)
         s_state = SS_CLEAR;
         s_timer = 75;
         if (!s_ark_hit) ach_set(ACH_UNTOUCHED);
-        if (s_wave >= 10) ach_set(ACH_DEEPRAID);
+        if (s_wave >= WV_TOP) ach_set(ACH_DEEPRAID);
         sfx_player(SFX_FANFARE, SFX_PRI_EVENT);
         msg_center(1, "WAVE CLEAR!", C_GREEN);
     }
@@ -1196,6 +1201,12 @@ __attribute__((noinline)) space_result_t space_update(void)
 static uint16_t esc_timer;
 static int16_t  esc_x, esc_y;
 
+/* The upgrades left once the Ark's lost: a quarter go, the odd ones by chance */
+static uint8_t salvage(uint8_t n)
+{
+    return (uint8_t)(n - ((uint8_t)(n + (rng_u8() & 3u)) >> 2));
+}
+
 __attribute__((noinline)) void escape_enter(void)
 {
     esc_timer = 0;
@@ -1239,9 +1250,9 @@ __attribute__((noinline)) bool escape_update(void)
 
     if (esc_timer > 60 && (in_pressed & (IN_FIRE | IN_START))) {
         g_voy.sector = 0;
-        g_voy.u_hull = 0;
-        g_voy.u_holds = 0;
-        g_voy.energy = EN_BASE;
+        g_voy.u_hull = salvage(g_voy.u_hull);
+        g_voy.u_holds = salvage(g_voy.u_holds);
+        g_voy.energy = voy_hull_max();
         g_voy.credits /= 10u;
         g_voy.ore = g_voy.org = g_voy.eqp = 0;
         memset(g_voy.stasis, 0, sizeof(g_voy.stasis));

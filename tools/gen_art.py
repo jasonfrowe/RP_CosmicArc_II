@@ -1096,6 +1096,7 @@ def make_hud_tiles():
       34: radar shuttle blip (cyan triangle)
       35: radar relic blip (magenta diamond)
       36: radar storm alert blip (red/gold!)
+      37..55: star chart lanes and nodes (HT_CH_* in video.h)
     """
     tiles = []
 
@@ -1358,6 +1359,20 @@ def make_hud_tiles():
     ........
     ........
     """, 8, 8))
+
+    # 49..55: one-way hyperlanes, red: horizontal, vertical, \, /, then crossings with
+    # the \ red, the / red, and both
+    def red(t):
+        return [[{0xC: 0x6, 0xD: 0xF}.get(p, p) for p in row] for row in t]
+
+    def cross(dr, dl):
+        t = [[0] * 8 for _ in range(8)]
+        for i in range(8):
+            t[i][i] = dr
+            t[i][7 - i] = dl
+        return t
+    tiles += [red(t) for t in tiles[38:42]]
+    tiles += [cross(0x6, 0xC), cross(0xC, 0x6), cross(0x6, 0x6)]
 
     return tiles
 
