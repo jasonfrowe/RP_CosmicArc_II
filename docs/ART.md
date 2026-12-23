@@ -16,7 +16,7 @@ Save over the file of the same name and rebuild. The build says what's wrong if 
   gradients band: dither them. Colours that become the same count once.
 - See-through is all or nothing: under half opaque is see-through. No soft edges or glows over the panel.
 - Pictures stand still, with their words in white under them: no lettering in the picture.
-- Until a picture is redrawn, the 7800's 160 x 96 one still works, each pixel twice as wide.
+- A 160 x 96 picture, like the 7800's, works too, each pixel twice as wide.
 
 ## Working larger
 Paint at a whole multiple, shrink, then tidy the pixels by hand: 1280 x 384 for a picture, 448 x 512 for a portrait.

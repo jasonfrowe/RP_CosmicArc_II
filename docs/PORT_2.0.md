@@ -112,7 +112,7 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
 
 > Done 2026-12-23, by the 7800's rules, with tests (`tests/chapters.py`). As built: `story.c` (chapters, deals, everyone
 > aboard) and `scene.c` (the pictures) are in the starport's overlay, now the biggest at 17.7K, for docking, TALK and the
-> pictures all lead into each other. 25.9K is still free. The pictures are the 7800's, 16 colours each. They stand still:
+> pictures all lead into each other. 25.9K is still free. The pictures were the 7800's; they've since been redrawn (`docs/ART.md`). They stand still:
 > on the 7800 too, the glows its art notes ask for were never made.
 
 - [x] D1. **The opening:** the vault, the stolen Ark, then Oma Brisk's advice. It can be

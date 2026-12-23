@@ -9,9 +9,9 @@
 - **Section C is done** (people, jobs, amends, favours, keepsakes). The user has played the game on real hardware since: no issues.
 - **Sections D and E are done**: the opening, the story, two endings, THE ARK, the manual (24 pages) with its pictures and
   PDF.
-- The user has played it, and it plays well. They're redrawing the portraits and the story's pictures, by `docs/ART.md`: the
-  game now shows both in 256 colours, the pictures at 320 x 96. XRAM: 59.9K used, of 63.75K allowed.
-- Next: their art, then 2.0 can be released (merge to `main`, which publishes it, only when they say so).
+- The user has played it, and it plays well. They have redrawn the portraits and the
+  story's pictures, by `docs/ART.md`: 256 colours, the pictures at 320 x 96. XRAM: 59.9K used, of 63.75K allowed.
+- Next: their look at it on hardware, then 2.0 can be released (merge to `main`, which publishes it, only when they say so).
 - Room: 25.9K free above a 1 KB stack. Resident 20.1K, slot 17.7K, set by the starport (D), which has the story too.
 - Tests: `tests/run.py`, 31, all passing in the emulator.
 
