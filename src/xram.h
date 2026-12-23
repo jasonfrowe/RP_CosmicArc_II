@@ -148,7 +148,7 @@ typedef struct {
 } mode2_config_t;
 
 #define xreg_vga_mode3(...) xreg(1, 0, 1, 3, __VA_ARGS__)
-#define MODE3_4BPP 0x02
+#define MODE3_8BPP 0x03
 
 typedef struct {
     bool x_wrap;
@@ -163,6 +163,7 @@ typedef struct {
 
 #define xreg_vga_mode5(...) xreg(1, 0, 1, 5, __VA_ARGS__)
 #define MODE5_4BPP   0x02
+#define MODE5_8BPP   0x03
 #define MODE5_CUSTOM 0x38
 #define MODE5_HFLIP  0x10
 #define MODE5_VFLIP  0x20
@@ -213,15 +214,19 @@ typedef struct {
     uint16_t c[16];
 } palette_t;
 
-/* The story's pictures: 160 x 96, each pixel twice as wide as tall */
+typedef struct {
+    uint16_t c[256];
+} palette256_t;
+
+/* The story's pictures and the portraits have 256 colours: a byte a pixel */
 #define PIC_W 320
 #define PIC_H 96
-#define PIC_BYTES (PIC_W * PIC_H / 2)
+#define PIC_BYTES (PIC_W * PIC_H)
 
 /* A portrait: one sprite */
 #define FACE_W 56
 #define FACE_H 64
-#define FACE_BYTES (FACE_W * FACE_H / 2)
+#define FACE_BYTES (FACE_W * FACE_H)
 
 /* ------------------------------------------------------------------ */
 /* Full XRAM Layout                                                   */
@@ -282,11 +287,11 @@ typedef struct {
     uint8_t tiles_hud[TILES_HUD_TOTAL_BYTES];
 
     /* The person at this starport, from ROM:people.bin (talk.c): in this order */
-    palette_t face_pal;
+    palette256_t face_pal;
     uint8_t face[FACE_BYTES];
 
     /* A picture, from ROM:scenes.bin (scene.c): in this order */
-    palette_t pic_pal;
+    palette256_t pic_pal;
     uint8_t pic[PIC_BYTES];
 
     /* Tilemaps (filled dynamically in XRAM) */

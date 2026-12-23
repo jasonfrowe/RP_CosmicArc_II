@@ -17,7 +17,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
-from png2bin import read_indexed_png
+from png2bin import read_colours
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build" / "llvm-mos" / "release" / "RP_CosmicArc_II"
@@ -289,10 +289,8 @@ def capture_shots():
 
 def extract_faces():
     for path in sorted((ART / "faces").glob("*.png")):
-        w, h, px = read_indexed_png(str(path))  # 4 bits a pixel
-        data = path.read_bytes()
-        pal = data[data.index(b"PLTE") + 4:]
-        rgba = b"".join(pal[c * 3:c * 3 + 3] + b"\xff" for row in px for c in row)
+        w, h, px = read_colours(str(path))
+        rgba = b"".join(bytes(((c or 0) >> s & 31) * 255 // 31 for s in (0, 6, 11)) + b"\xff" for row in px for c in row)
         write_png_rgba(IMG / f"face_{path.stem.split('_', 1)[1]}.png", *scale_rgba(w, h, rgba, 4))
 
 

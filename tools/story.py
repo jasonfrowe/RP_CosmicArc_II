@@ -5,17 +5,15 @@
 
 story.bin has a record a page: its title, and four lines, 39 bytes each. story_gen.h says where
 each moment's begin: MOMENT_<NAME>, MOMENT_PAGES. scenes.bin has each picture's palette and
-pixels, as they go in XRAM: 4 bits each, and doubled, for they are twice as wide as tall. A picture
-is 160 x 96, an indexed PNG of up to 16 colours, 0 the black.
+pixels, as they go in XRAM, a byte each. A
+picture is a PNG, 320 x 96, of up to 255 colours (docs/ART.md).
 """
 
 import re
-import struct
 import sys
 from pathlib import Path
 
-from people import palette
-from png2bin import read_indexed_png
+from png2bin import pack256, read_colours
 
 LINE = 38
 
@@ -31,12 +29,12 @@ def page(where, title, lines):
 
 
 def picture(path):
-    w, h, px = read_indexed_png(str(path))
-    if (w, h) != (160, 96) or max(map(max, px)) > 15:
-        fail(f"{path}: not 160 x 96 in 16 colours")
-    pal = bytearray(palette(path))
-    pal[0:2] = struct.pack("<H", 0x20)  # black, not see-through
-    return bytes(pal) + bytes(p * 17 for row in px for p in row)
+    w, h, rows = read_colours(str(path))
+    if (w, h) == (160, 96):  # the 7800's, whose pixels are twice as wide
+        rows = [[c for c in row for _ in range(2)] for row in rows]
+    elif (w, h) != (320, 96):
+        fail(f"{path}: {w} x {h}, not 320 x 96")
+    return pack256(path, rows, clear=False)
 
 
 def main():

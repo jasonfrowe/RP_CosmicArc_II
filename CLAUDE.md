@@ -56,7 +56,7 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 - `story.c`: `voy.story` is the step it's at, the table `steps[]` what each waits for; it comes before a keepsake and any talk of
   work. `scene.c`: the pictures. `port.c` moves between them and the port (`after_scene()`, `after_story()`).
 - `story/story.txt` and `images/story/` make `ROM:story.bin`, `ROM:scenes.bin` and `story_gen.h` (`tools/story.py`). The
-  text is the 7800's, but for its BLINKERS.
+  text is the 7800's, but for its BLINKERS. Pictures and portraits have 256 colours: `docs/ART.md` has their rules.
 - `relic_state` 2 is sold (`relic_buyer` says to whom; Lady Zill sells it back) or, at step `ST_END`, lit.
 - Tests of other things at a port set `voy.story` to 12, over, or the story is told first.
 

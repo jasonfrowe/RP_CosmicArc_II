@@ -5,15 +5,15 @@
 
 people.bin has a record each, in order of port: the portrait's palette and picture, as they
 go in XRAM, then the text (talk.c's words_t, and says[4][2][39]). people_gen.h has the names,
-the sides, and WHO_<LAST NAME> for each. A portrait is 56 x 64, an indexed PNG whose colour 0
-is see-through (none has any: 1 is the black behind them).
+the sides, and WHO_<LAST NAME> for each. A portrait is a PNG, 56 x 64, of up to 255
+colours (docs/ART.md).
 """
 
 import struct
 import sys
 from pathlib import Path
 
-from png2bin import convert
+from png2bin import pack256, read_colours
 
 LEVELS = ("poor", "stranger", "trusted", "friend")
 SIDES = ("neutral", "good", "evil")
@@ -41,13 +41,11 @@ def parse(path):
     return people
 
 
-def palette(path):
-    d, at = path.read_bytes(), 8
-    while d[at + 4:at + 8] != b"PLTE":
-        at += 12 + struct.unpack_from(">I", d, at)[0]
-    rgb = d[at + 8:at + 8 + min(48, struct.unpack_from(">I", d, at)[0])].ljust(48, b"\0")
-    out = [rgb[i] >> 3 | rgb[i + 1] >> 3 << 6 | rgb[i + 2] >> 3 << 11 | 0x20 for i in range(0, 48, 3)]
-    return struct.pack("<16H", 0, *out[1:])
+def portrait(path):
+    w, h, rows = read_colours(str(path))
+    if (w, h) != (56, 64):
+        fail(f"{path}: {w} x {h}, not 56 x 64")
+    return pack256(path, rows, clear=True)
 
 
 def main():
@@ -65,7 +63,7 @@ def main():
         text("name", 12)
         if p["side"][0] not in SIDES:
             fail(f"{p['name'][0]}: which side?")
-        blob += palette(png) + convert(str(png), 56, 64)
+        blob += portrait(png)
         blob += text("title", 26) + text("favour", 30) + text("keepsake", LINE)
         blob += b"".join(text(f, LINE, 2) for f in LEVELS)
     out.write_bytes(blob)

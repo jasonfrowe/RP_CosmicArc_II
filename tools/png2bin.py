@@ -17,11 +17,55 @@ import zlib
 
 
 def read_indexed_png(path):
+    """Width, height, and rows of palette indices."""
+    w, h, ctype, rows, _, _ = read_png(path)
+    if ctype not in (0, 3):
+        sys.exit(f"{path}: must be an indexed (palette) PNG, color type {ctype}")
+    return w, h, rows
+
+
+def read_colours(path):
+    """Width, height, and rows of the VGA's colours, 15 bits and opaque, or None where see-through.
+    Any non-interlaced PNG of 8 bits a channel, or indexed."""
+    w, h, ctype, rows, plte, trns = read_png(path)
+    n = {2: 3, 3: 1, 6: 4}.get(ctype) or sys.exit(f"{path}: must be an RGB, RGBA or indexed PNG")
+
+    def colour(px):
+        a = 255
+        if n == 1:
+            i = px[0]
+            a = trns[i] if i < len(trns) else 255
+            px = plte[i * 3:i * 3 + 3]
+        elif n == 4:
+            a = px[3]
+        return px[0] >> 3 | px[1] >> 3 << 6 | px[2] >> 3 << 11 | 0x20 if a > 127 else None
+    known, out = {}, []
+    for row in rows:
+        cells = [tuple(row[i:i + n]) for i in range(0, w * n, n)]
+        for c in set(cells) - set(known):
+            known[c] = colour(c)
+        out.append([known[c] for c in cells])
+    return w, h, out
+
+
+def pack256(path, rows, clear):
+    """A 256-colour palette, and a byte a pixel. Colour 0 is black, or see-through if clear."""
+    if not clear and any(c is None for row in rows for c in row):
+        sys.exit(f"{path}: has see-through pixels")
+    colours = sorted({c for row in rows for c in row} - {None})
+    if len(colours) > 255:
+        sys.exit(f"{path}: {len(colours)} colours, as the VGA shows them; 255 at most")
+    index = {c: i for i, c in enumerate(colours, 1)} | {None: 0}
+    return (struct.pack("<256H", 0 if clear else 0x20, *colours, *[0] * (255 - len(colours)))
+            + bytes(index[c] for row in rows for c in row))
+
+
+def read_png(path):
     data = open(path, "rb").read()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         sys.exit(f"{path}: not a PNG")
     pos = 8
-    idat = b""
+    idat = plte = trns = b""
     w = h = depth = ctype = interlace = None
     while pos < len(data):
         n, kind = struct.unpack(">I4s", data[pos:pos + 8])
@@ -31,15 +75,20 @@ def read_indexed_png(path):
             w, h, depth, ctype, _, _, interlace = struct.unpack(">IIBBBBB", body)
         elif kind == b"IDAT":
             idat += body
+        elif kind == b"PLTE":
+            plte = body
+        elif kind == b"tRNS":
+            trns = body
         elif kind == b"IEND":
             break
-    if ctype not in (0, 3):
-        sys.exit(f"{path}: must be an indexed (palette) PNG, color type {ctype}")
+    channels = {2: 3, 4: 2, 6: 4}.get(ctype, 1)
+    if channels > 1 and depth != 8:
+        sys.exit(f"{path}: {depth} bits a channel, not 8")
     if interlace:
         sys.exit(f"{path}: interlaced PNGs are not supported")
     raw = zlib.decompress(idat)
-    stride = (w * depth + 7) // 8
-    bpp = max(1, depth // 8)
+    stride = (w * channels * depth + 7) // 8
+    bpp = max(1, channels * depth // 8)
     rows = []
     prev = bytearray(stride)
     p = 0
@@ -65,7 +114,7 @@ def read_indexed_png(path):
         px = []
         per = 8 // depth if depth < 8 else 1
         mask = (1 << depth) - 1 if depth < 8 else 0xFF
-        for x in range(w):
+        for x in range(w * channels):
             if depth == 8:
                 px.append(line[x])
             else:
@@ -73,7 +122,7 @@ def read_indexed_png(path):
                 shift = 8 - depth * (x % per + 1)
                 px.append((byte >> shift) & mask)
         rows.append(px)
-    return w, h, rows
+    return w, h, ctype, rows, plte, trns
 
 
 def convert(src, fw, fh, bpp=4):

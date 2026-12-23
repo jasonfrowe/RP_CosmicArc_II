@@ -15,7 +15,7 @@
 #define SEEK_SET 0
 #endif
 
-#define PIC_SIZE (sizeof(palette_t) + PIC_BYTES)
+#define PIC_SIZE (sizeof(palette256_t) + PIC_BYTES)
 
 static uint8_t scene, scene_page;
 

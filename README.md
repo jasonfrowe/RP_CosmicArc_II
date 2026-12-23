@@ -75,9 +75,8 @@ python3 tools/gen_sfx.py    # music/sfx.bin + src/gen/sfx_ids.h; with --pcm, mus
 python3 tools/gen_music.py  # music/{Title,Map,Space,Pirates,Planet}.vgm
 ```
 
-The people's words are in `story/people.txt` and their portraits in `images/faces` (56 × 64, indexed, up to 14 colours
-and black). The story's are in `story/story.txt`, and its pictures in `images/story` (160 × 96, indexed, 16 colours, colour 0
-the black; shown twice as wide). Edit any of them and rebuild.
+The people's words are in `story/people.txt`, the story's in `story/story.txt`; the portraits in `images/faces` and the story's
+pictures in `images/story`. Edit any of them and rebuild. [docs/ART.md](docs/ART.md) has the pictures' rules.
 
 ## License
 

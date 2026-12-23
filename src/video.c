@@ -197,7 +197,7 @@ static void show_planes(vid_mode_t mode)
         vga_m2(XRAM_BG1_CONFIG, 1, 32, 168);
         vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
     } else if (mode == VID_MODE_PICTURE) {
-        xreg_vga_mode3(MODE3_4BPP, XRAM_PIC_CONFIG, 0, PIC_Y, PIC_Y + PIC_H);
+        xreg_vga_mode3(MODE3_8BPP, XRAM_PIC_CONFIG, 0, PIC_Y, PIC_Y + PIC_H);
         vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
     } else if (mode == VID_MODE_SPACE) {
         vga_m2(XRAM_HUD_TOP_BG_CFG, 0, 0, 16);

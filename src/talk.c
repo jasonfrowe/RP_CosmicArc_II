@@ -32,7 +32,7 @@ typedef struct {
     char title[27], favour[31], keepsake[39];
     char says[2][39]; /* in the file, two lines for each level */
 } words_t;
-#define FACE_SIZE (sizeof(palette_t) + FACE_BYTES)
+#define FACE_SIZE (sizeof(palette256_t) + FACE_BYTES)
 #define TEXT_SIZE offsetof(words_t, says)
 _Static_assert(PERSON_SIZE == FACE_SIZE + TEXT_SIZE + 4 * 78, "talk.c and tools/people.py differ");
 
@@ -650,7 +650,7 @@ void talk_draw(void)
     for (uint8_t r = 5; r < 5 + FACE_H / 8; r++)
         txt_fill(1, r, FACE_W / 8, C_TRANS);
     mode5_csprite_t *s = &spr[0];
-    spr_place(0, XRAM_FACE, PAL_HUD, MODE5_SIZE(FACE_W, FACE_H), MODE5_4BPP, 8, 5 * 8);
+    spr_place(0, XRAM_FACE, PAL_HUD, MODE5_SIZE(FACE_W, FACE_H), MODE5_8BPP, 8, 5 * 8);
     s->palette_ptr = XRAM_FACE_PAL;
 
     txt_str(9, 5, PERSON_NAMES[who], C_GOLD, C_PANEL);
