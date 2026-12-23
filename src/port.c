@@ -230,7 +230,7 @@ __attribute__((noinline)) void port_enter(void)
         g_voy.credits += RELIC_PAY;
         ach_check_all();
         set_msg(T("RELIC DELIVERED! +$5000 CREDITS!"));
-        sfx_player(SFX_FANFARE, SFX_PRI_TOP);
+        sfx_play(SFX_FANFARE, SFX_PRI_TOP);
     }
 
     /* Auto-save on docking */
@@ -249,52 +249,52 @@ __attribute__((noinline)) bool port_update(void)
     if (in_pressed & IN_UP) {
         uint8_t old = pt_sel;
         pt_sel = (pt_sel == 0) ? (uint8_t)(n - 1) : (uint8_t)(pt_sel - 1);
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
         port_draw_row(old);
         port_draw_row(pt_sel);
     } else if (in_pressed & IN_DOWN) {
         uint8_t old = pt_sel;
         pt_sel = (uint8_t)((pt_sel + 1) % n);
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
         port_draw_row(old);
         port_draw_row(pt_sel);
     } else if (in_pressed & (IN_R1 | IN_RIGHT)) {
         pt_tab = (uint8_t)((pt_tab + 1) % pt_ntabs);
         pt_sel = 0;
         pt_msg = NULL;
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
         port_draw();
     } else if (in_pressed & (IN_L1 | IN_LEFT)) {
         pt_tab = (pt_tab == 0) ? (uint8_t)(pt_ntabs - 1) : (uint8_t)(pt_tab - 1);
         pt_sel = 0;
         pt_msg = NULL;
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
         port_draw();
     } else if (in_pressed & IN_B) {
         save_write(g_save_slot);
-        sfx_player(SFX_LAUNCH, SFX_PRI_EVENT);
+        sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
         return true;
     } else if (pt_tab == 1 && (in_pressed & IN_X) && pt_sel < NUM_SPECIES) {
         /* Keep 1 specimen for manifest */
         if (g_voy.stasis[pt_sel] == 0) {
             set_msg(T("NONE IN STASIS"));
-            sfx_player(SFX_DENY, SFX_PRI_LOW);
+            sfx_play(SFX_DENY, SFX_PRI_LOW);
         } else if (g_voy.keep[pt_sel] >= 2) {
             set_msg(T("MANIFEST PAIR ALREADY COMPLETE"));
-            sfx_player(SFX_DENY, SFX_PRI_LOW);
+            sfx_play(SFX_DENY, SFX_PRI_LOW);
         } else {
             g_voy.stasis[pt_sel]--;
             g_voy.keep[pt_sel]++;
             ach_check_all();
             save_write(g_save_slot);
             set_msg(T("SPECIMEN KEPT IN ARK MANIFEST!"));
-            sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+            sfx_play(SFX_TRADE, SFX_PRI_EVENT);
         }
         port_draw();
     } else if (in_pressed & IN_A) {
         if (pt_sel == n - 1) {
             save_write(g_save_slot);
-            sfx_player(SFX_LAUNCH, SFX_PRI_EVENT);
+            sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
             return true;
         }
         if (pt_tab == 0) {
@@ -305,28 +305,28 @@ __attribute__((noinline)) bool port_update(void)
             if (sells) {
                 if (g_voy.port_stock[pt_pidx][c] == 0) {
                     set_msg(T("SOLD OUT AT THIS PORT"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else if (!voy_has_hold_room()) {
                     set_msg(T("CARGO HOLDS FULL"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else if (g_voy.credits < pr) {
                     set_msg(T("NOT ENOUGH CREDITS"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else {
                     g_voy.credits -= pr;
                     (*qty)++;
                     g_voy.port_stock[pt_pidx][c]--;
                     ach_check_all();
                     set_msg(T("PURCHASED 1 UNIT"));
-                    sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+                    sfx_play(SFX_TRADE, SFX_PRI_EVENT);
                 }
             } else {
                 if (*qty == 0) {
                     set_msg(T("NONE IN CARGO HOLDS"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else if (g_voy.port_stock[pt_pidx][c] >= PT_FULL) {
                     set_msg(T("PORT WANTS NO MORE"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else {
                     (*qty)--;
                     g_voy.credits += pr;
@@ -334,14 +334,14 @@ __attribute__((noinline)) bool port_update(void)
                     if (g_voy.sold_goods < 255) g_voy.sold_goods++;
                     ach_check_all();
                     set_msg(T("SOLD 1 UNIT"));
-                    sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+                    sfx_play(SFX_TRADE, SFX_PRI_EVENT);
                 }
             }
         } else if (pt_tab == 1) {
             uint8_t sp = pt_sel;
             if (g_voy.stasis[sp] == 0) {
                 set_msg(T("NONE OF THAT SPECIES IN STASIS"));
-                sfx_player(SFX_DENY, SFX_PRI_LOW);
+                sfx_play(SFX_DENY, SFX_PRI_LOW);
             } else {
                 uint16_t pay = bio_bounty(sp);
                 g_voy.stasis[sp]--;
@@ -349,74 +349,74 @@ __attribute__((noinline)) bool port_update(void)
                 if (g_voy.port_glut[pt_pidx] < 8) g_voy.port_glut[pt_pidx]++;
                 ach_check_all();
                 set_msg(T("BOUNTY COLLECTED!"));
-                sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+                sfx_play(SFX_TRADE, SFX_PRI_EVENT);
             }
         } else if (pt_tab == 2) {
             if (pt_sel == 0) {
                 uint8_t mx = voy_hull_max();
                 if (g_voy.energy >= mx) {
                     set_msg(T("ENERGY ALREADY FULL"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else {
                     uint8_t rate = EN_PRICE[pt_tier];
                     uint8_t need = (uint8_t)(mx - g_voy.energy);
                     uint32_t can = g_voy.credits / rate;
                     if (can == 0) {
                         set_msg(T("NOT ENOUGH CREDITS"));
-                        sfx_player(SFX_DENY, SFX_PRI_LOW);
+                        sfx_play(SFX_DENY, SFX_PRI_LOW);
                     } else {
                         uint8_t buy = (can < need) ? (uint8_t)can : need;
                         g_voy.energy += buy;
                         g_voy.credits -= (uint32_t)buy * rate;
                         set_msg(T("ARK ENERGY RECHARGED"));
-                        sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+                        sfx_play(SFX_TRADE, SFX_PRI_EVENT);
                     }
                 }
             } else if (pt_sel == 1) {
                 if (g_voy.u_hull >= EN_UPS_MAX) {
                     set_msg(T("HULL ALREADY MAXED"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else if (g_voy.credits < HULL_COST) {
                     set_msg(T("NOT ENOUGH CREDITS"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else {
                     g_voy.credits -= HULL_COST;
                     g_voy.u_hull++;
                     g_voy.energy += EN_STEP;
                     ach_check_all();
                     set_msg(T("HULL UPGRADED (+5 MAX EN)"));
-                    sfx_player(SFX_FANFARE, SFX_PRI_EVENT);
+                    sfx_play(SFX_FANFARE, SFX_PRI_EVENT);
                 }
             } else if (pt_sel == 2) {
                 if (g_voy.u_holds >= 2) {
                     set_msg(T("CARGO HOLDS ALREADY MAXED"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else if (g_voy.credits < HOLDS_COST) {
                     set_msg(T("NOT ENOUGH CREDITS"));
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else {
                     g_voy.credits -= HOLDS_COST;
                     g_voy.u_holds++;
                     ach_check_all();
                     set_msg(T("CARGO HOLDS EXPANDED (+5)"));
-                    sfx_player(SFX_FANFARE, SFX_PRI_EVENT);
+                    sfx_play(SFX_FANFARE, SFX_PRI_EVENT);
                 }
             }
         } else if (pt_tab == 3) {
             if (pt_sel == 0 && g_voy.credits >= 100u) {
                 g_voy.credits -= 100u; g_voy.bank += 100u;
-                set_msg(T("DEPOSITED $100")); sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+                set_msg(T("DEPOSITED $100")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);
             } else if (pt_sel == 1 && g_voy.credits > 0) {
                 g_voy.bank += g_voy.credits; g_voy.credits = 0;
-                set_msg(T("DEPOSITED ALL CREDITS")); sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+                set_msg(T("DEPOSITED ALL CREDITS")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);
             } else if (pt_sel == 2 && g_voy.bank >= 100u) {
                 g_voy.bank -= 100u; g_voy.credits += 100u;
-                set_msg(T("WITHDREW $100")); sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+                set_msg(T("WITHDREW $100")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);
             } else if (pt_sel == 3 && g_voy.bank > 0) {
                 g_voy.credits += g_voy.bank; g_voy.bank = 0;
-                set_msg(T("WITHDREW ALL SAVINGS")); sfx_player(SFX_TRADE, SFX_PRI_EVENT);
+                set_msg(T("WITHDREW ALL SAVINGS")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);
             } else {
-                set_msg(T("INSUFFICIENT FUNDS")); sfx_player(SFX_DENY, SFX_PRI_LOW);
+                set_msg(T("INSUFFICIENT FUNDS")); sfx_play(SFX_DENY, SFX_PRI_LOW);
             }
             ach_check_all();
         }

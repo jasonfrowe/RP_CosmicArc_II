@@ -59,6 +59,41 @@ typedef struct {
 } gamepad_t;
 
 /* ------------------------------------------------------------------ */
+/* RIA PSG: the sound effects                                         */
+/* ------------------------------------------------------------------ */
+
+#define PSG_CHANNELS 8
+
+#define PSG_WAVE_SINE 0x00
+#define PSG_WAVE_SQUARE 0x10
+#define PSG_WAVE_SAWTOOTH 0x20
+#define PSG_WAVE_TRIANGLE 0x30
+#define PSG_WAVE_NOISE 0x40
+
+#define PSG_GATE 0x01
+
+#define PSG_FREQ_HZ(hz) ((hz) * 3u)
+#define PSG_PAN(pan) ((uint8_t)((pan) * 2))
+
+#define xreg_ria_psg(...) xreg(0x0, 0x1, 0x00, __VA_ARGS__)
+
+typedef struct
+{
+    uint16_t freq;
+    uint8_t duty;
+    uint8_t attack;
+    uint8_t decay;
+    uint8_t release_wave;
+    uint8_t pan_gate;
+    uint8_t reserved;
+} psg_channel_t;
+
+typedef struct
+{
+    psg_channel_t channel[PSG_CHANNELS];
+} psg_t; /* layout */
+
+/* ------------------------------------------------------------------ */
 /* RIA OPL2 Soundcard                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -157,7 +192,8 @@ typedef struct {
 #define PGND_MAP_COLS 128
 #define PGND_MAP_ROWS 26
 
-#define SFX_DATA_MAX 2048
+#define SFX_DATA_MAX 2048 /* the sound effects' PSG streams */
+#define PCM_BUFFER   1024 /* samples, on their way from the ROM */
 
 typedef struct {
     uint16_t c[16];
@@ -170,6 +206,7 @@ typedef struct {
 typedef struct {
     /* OPL2 registers MUST be page-aligned at 0x0000 */
     opl_t opl;
+    psg_t psg;
 
     keyboard_t keyboard;
     gamepad_t gamepad;
@@ -226,13 +263,14 @@ typedef struct {
     uint8_t map_hud_top[HUD_TOP_ROWS][TXT_COLS];
     uint8_t map_hud_bot[HUD_BOT_ROWS][TXT_COLS];
 
-    /* OPL2 SFX blob loaded by ROM */
-    uint8_t sfx_data[SFX_DATA_MAX];
+    uint8_t sfx_data[SFX_DATA_MAX]; /* loaded by the ROM */
+    uint8_t pcm[PCM_BUFFER];
 } xram_layout_t;
 
 #define XRAM_OPL            offsetof(xram_layout_t, opl)
 _Static_assert((XRAM_OPL & 0xFF) == 0, "OPL2 must be on a page boundary");
 
+#define XRAM_PSG            offsetof(xram_layout_t, psg)
 #define XRAM_KEYBOARD       offsetof(xram_layout_t, keyboard)
 #define XRAM_GAMEPAD        offsetof(xram_layout_t, gamepad)
 #define XRAM_BG0_CONFIG     offsetof(xram_layout_t, bg0_config)
@@ -277,6 +315,7 @@ _Static_assert((XRAM_OPL & 0xFF) == 0, "OPL2 must be on a page boundary");
 #define XRAM_MAP_HUD_TOP    offsetof(xram_layout_t, map_hud_top)
 #define XRAM_MAP_HUD_BOT    offsetof(xram_layout_t, map_hud_bot)
 #define XRAM_SFX_DATA       offsetof(xram_layout_t, sfx_data)
+#define XRAM_PCM            offsetof(xram_layout_t, pcm)
 
 #define PAL_ADDR(p) (uint16_t)(XRAM_PALETTES + (uint16_t)(p) * sizeof(palette_t))
 

@@ -74,7 +74,7 @@ void ach_set(uint8_t id)
     if (!(g_voy.ach_bits & bit)) {
         g_voy.ach_bits |= bit;
         g_pending_ach = id;
-        sfx_player(SFX_FANFARE, SFX_PRI_TOP);
+        sfx_play(SFX_FANFARE, SFX_PRI_TOP);
     }
 }
 

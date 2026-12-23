@@ -8,7 +8,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(ART_PYTHON ${Python3_EXECUTABLE})
 
 add_executable(RP_CosmicArc_II)
-rp6502_align(RP_CosmicArc_II "XRAM_(?!IMG_|TILES_|MAP_|SFX_DATA|KEYBOARD|GAMEPAD|TXT$|HUD_|MSG$).*")
+rp6502_align(RP_CosmicArc_II "XRAM_(?!IMG_|TILES_|MAP_|SFX_DATA|PCM|PSG|KEYBOARD|GAMEPAD|TXT$|HUD_|MSG$).*")
 
 function(arc_sheet name w h xram_dest)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${name}.bin)
@@ -47,8 +47,19 @@ arc_sheet(tiles_hud     8  8 XRAM_TILES_HUD)
 # 16-color palettes loaded directly into XRAM
 rp6502_asset(RP_CosmicArc_II XRAM(XRAM_PALETTES) images/palettes.bin)
 
-# OPL2 SFX Blob
+# Sound effects: streams for the PSG, and samples in the order of src/gen/sfx_ids.h
 rp6502_asset(RP_CosmicArc_II XRAM(XRAM_SFX_DATA) music/sfx.bin)
+set(pcm)
+foreach(name ark_lost ship_lost big_boom klaxon relic)
+    list(APPEND pcm ${CMAKE_CURRENT_SOURCE_DIR}/music/pcm/${name}.wav)
+endforeach()
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/pcm.bin
+    COMMAND ${ART_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/mkpcm.py ${CMAKE_CURRENT_BINARY_DIR}/pcm.bin ${pcm}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/mkpcm.py ${pcm}
+    VERBATIM
+)
+rp6502_asset(RP_CosmicArc_II pcm.bin ${CMAKE_CURRENT_BINARY_DIR}/pcm.bin)
 
 # Streamed OPL2 VGM Music Tracks
 foreach(track Title Map Space Pirates Planet)

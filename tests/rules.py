@@ -166,9 +166,53 @@ def skitters(rom, out):
                     f"dump g_arena+128 {4 * CREATURE}\n", rom, out, sav)
         bad += b
         if not b:
-            got = d[1][1::CREATURE]
+            got = [d[1][i * CREATURE + 1] for i in range(4) if d[1][i * CREATURE]]
             if got.count(5) != skitter or any(k not in kinds for k in got if k != 5):
                 bad.append(f"sector {sector + 1}: kinds {got}")
+    return bad
+
+
+def creature_count(rom, out):
+    """2 to 4 creatures are out, but never more than the planet has left."""
+    from run import play
+    bad, base = converted(rom, out)
+
+    def one(job):
+        miss, wait = job
+        sav = out / f"n{miss}_{wait}.sav"
+        shutil.copyfile(base, sav)
+        b, d = play(LOAD + PICK[0] + f"poke voy.sector 5\npoke g_gx+133 2\npoke voy.planet_miss+5 {miss}\n"
+                    f"tap q 15\ntap x 15\npoke rng_x {wait * 37 & 255} {wait}\ntap z 30\nexpect g_mode {PLANET}\ndump p_pop_init 1\n"
+                    f"dump g_arena+128 {4 * CREATURE}\n", rom, out, sav)
+        return miss, b, d
+    seen = {}
+    with ThreadPoolExecutor(4) as pool:
+        for miss, b, d in pool.map(one, [(m, w) for m in (0, 3) for w in range(15, 27)]):
+            bad += b
+            if not b:
+                n = d[1][0]
+                seen.setdefault(miss, set()).add(n)
+                if sum(d[2][::CREATURE]) != n:
+                    bad.append(f"{n} creatures, but {d[2][::CREATURE]}")
+    if not bad and seen != {0: {2, 3, 4}, 3: {1}}:
+        bad.append(f"creatures out, by those taken: {seen}")
+    return bad
+
+
+def no_scramble(rom, out):
+    """A new screen is only shown once its maps are filled: the last one's would be drawn in its tiles."""
+    from run import play
+    bad, base = converted(rom, out)
+    look = "run 1\ndump shown 1\ndump xram:XRAM_MAP_PGND+3200 1\ndump xram:XRAM_MAP_PSKY+1600 1\n"
+    b, d = play(LOAD + PICK[0] + "poke voy.sector 5\npoke g_gx+133 2\npoke voy.planet_miss+5 0\ntap e 15\nexpect mv_mode 1\n"
+                f"tap x 15\ntap q 15\ntap x 15\npress z\n{look * 30}release z\nexpect g_mode {PLANET}\n", rom, out, base)
+    bad += b
+    if not b:
+        seen = [tuple(x[0] for x in d[1 + i:4 + i]) for i in range(0, 90, 3)]
+        if (4, 11, 5) not in seen:
+            bad.append(f"the planet never came: {seen[-1]}")
+        if any(s == 4 and (g, k) != (11, 5) for s, g, k in seen):
+            bad.append("the planet's planes were on before its maps were filled")
     return bad
 
 
@@ -210,5 +254,6 @@ def gunships(rom, out):
 
 
 TESTS = {"galaxies": galaxies, "encounters": encounters, "creatures": creatures, "skitters": skitters,
+         "creature_count": creature_count, "no_scramble": no_scramble,
          "guns": guns, "gunships": gunships}
 PIRATE_XY, FP = 5, 16      # x in pirate_t, and what a pixel is there

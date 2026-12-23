@@ -467,7 +467,7 @@ static map_action_t perform_warp(uint8_t dest)
 {
     map_dest_sector = dest;
     galaxy_step_turn();
-    sfx_player(SFX_LAUNCH, SFX_PRI_EVENT);
+    sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
     if (galaxy_roll_encounter(dest)) {
         return MAP_GO_SPACE;
     }
@@ -520,11 +520,11 @@ __attribute__((noinline)) map_action_t map_update(void)
             if (in_pressed & IN_A) {
                 mv_confirm_exit = false;
                 save_write(g_save_slot);
-                sfx_player(SFX_BLIP, SFX_PRI_LOW);
+                sfx_play(SFX_BLIP, SFX_PRI_LOW);
                 return MAP_GO_TITLE;
             } else if (in_pressed & (IN_B | IN_START)) {
                 mv_confirm_exit = false;
-                sfx_player(SFX_BLIP, SFX_PRI_LOW);
+                sfx_play(SFX_BLIP, SFX_PRI_LOW);
                 draw_sector_footer();
             }
             return MAP_STAY;
@@ -532,41 +532,41 @@ __attribute__((noinline)) map_action_t map_update(void)
         if (in_pressed & IN_UP) {
             uint8_t old = mv_sel;
             mv_sel = (mv_sel == 0) ? (uint8_t)(mv_nitems - 1) : (uint8_t)(mv_sel - 1);
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             draw_sector_item(old);
             draw_sector_item(mv_sel);
         } else if (in_pressed & IN_DOWN) {
             uint8_t old = mv_sel;
             mv_sel = (uint8_t)((mv_sel + 1) % mv_nitems);
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             draw_sector_item(old);
             draw_sector_item(mv_sel);
         } else if (in_pressed & IN_R1) {
             mv_mode = MV_CHART;
             g_pending_ach = 0xFFu;
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             draw_star_chart();
         } else if (in_pressed & IN_L1) {
             g_pending_ach = 0xFFu;
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             return MAP_GO_ACHIEVE;
         } else if (in_pressed & (IN_B | IN_START)) {
             mv_confirm_exit = true;
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             draw_sector_footer();
         } else if (in_pressed & IN_A) {
             g_pending_ach = 0xFFu;
             uint8_t it = mv_items[mv_sel];
             if (it == 0x81) {
-                sfx_player(SFX_DOCK, SFX_PRI_EVENT);
+                sfx_play(SFX_DOCK, SFX_PRI_EVENT);
                 return MAP_GO_PORT;
             } else if (it == 0x80) {
                 uint8_t s = g_voy.sector;
                 if (galaxy_planet_pop(s) > 0 || (s == g_voy.relic_sec && g_voy.relic_state == 0)) {
-                    sfx_player(SFX_LAUNCH, SFX_PRI_EVENT);
+                    sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
                     return MAP_GO_PLANET;
                 } else {
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 }
             } else {
                 return perform_warp(it);
@@ -579,7 +579,7 @@ __attribute__((noinline)) map_action_t map_update(void)
         if ((in_pressed & IN_UP) && chart_cy > 0) chart_cy--;
         if ((in_pressed & IN_DOWN) && chart_cy < GX_GRID_H - 1) chart_cy++;
         if (chart_cx != ox || chart_cy != oy) {
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             draw_chart_cursor(ox, oy, false);
             draw_chart_cursor(chart_cx, chart_cy, true);
             draw_chart_inspect();
@@ -587,35 +587,35 @@ __attribute__((noinline)) map_action_t map_update(void)
             int8_t hs = sector_at_cell(chart_cx, chart_cy);
             if (hs >= 0 && (uint8_t)hs == g_voy.sector) {
                 mv_mode = MV_SECTOR;
-                sfx_player(SFX_BLIP, SFX_PRI_LOW);
+                sfx_play(SFX_BLIP, SFX_PRI_LOW);
                 video_set_mode(VID_MODE_MENU, 0);
                 draw_sector_view();
             } else if (hs >= 0 && is_reachable_neighbor((uint8_t)hs)) {
                 return perform_warp((uint8_t)hs);
             } else {
-                sfx_player(SFX_DENY, SFX_PRI_LOW);
+                sfx_play(SFX_DENY, SFX_PRI_LOW);
             }
         } else if (in_pressed & IN_R1) {
             mv_mode = MV_CLOSEUP;
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             draw_closeup_chart();
         } else if (in_pressed & (IN_L1 | IN_B)) {
             mv_mode = MV_SECTOR;
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             video_set_mode(VID_MODE_MENU, 0);
             draw_sector_view();
         }
     } else if (mv_mode == MV_CLOSEUP) {
         if (in_pressed & IN_R1) {
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             return MAP_GO_ACHIEVE;
         } else if (in_pressed & IN_L1) {
             mv_mode = MV_CHART;
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             draw_star_chart();
         } else if (in_pressed & IN_B) {
             mv_mode = MV_SECTOR;
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             video_set_mode(VID_MODE_MENU, 0);
             draw_sector_view();
         }

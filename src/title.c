@@ -167,17 +167,17 @@ __attribute__((noinline)) title_action_t title_update(void)
         if (in_pressed & IN_UP) {
             uint8_t old = title_sel;
             title_sel = (title_sel == 0) ? (TITLE_NITEMS - 1) : (uint8_t)(title_sel - 1);
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             title_draw_item(old);
             title_draw_item(title_sel);
         } else if (in_pressed & IN_DOWN) {
             uint8_t old = title_sel;
             title_sel = (uint8_t)((title_sel + 1) % TITLE_NITEMS);
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             title_draw_item(old);
             title_draw_item(title_sel);
         } else if (in_pressed & (IN_A | IN_START)) {
-            sfx_player(SFX_DOCK, SFX_PRI_EVENT);
+            sfx_play(SFX_DOCK, SFX_PRI_EVENT);
             if (title_sel == 0) {
                 probe_all_slots();
                 slot_mode = 1;
@@ -206,12 +206,12 @@ __attribute__((noinline)) title_action_t title_update(void)
                 save_erase(slot_sel);
                 probe_all_slots();
                 slot_ask = ASK_NOTHING;
-                sfx_player(SFX_DENY, SFX_PRI_LOW);
+                sfx_play(SFX_DENY, SFX_PRI_LOW);
                 slot_draw_item(slot_sel);
                 slot_draw_footer();
             } else if (in_pressed & (IN_B | IN_X | IN_SELECT)) {
                 slot_ask = ASK_NOTHING;
-                sfx_player(SFX_BLIP, SFX_PRI_LOW);
+                sfx_play(SFX_BLIP, SFX_PRI_LOW);
                 slot_draw_footer();
             }
             return TITLE_STAY;
@@ -219,33 +219,33 @@ __attribute__((noinline)) title_action_t title_update(void)
         if (in_pressed & IN_UP) {
             uint8_t old = slot_sel;
             slot_sel = (slot_sel == 0) ? (SAVE_SLOTS - 1) : (uint8_t)(slot_sel - 1);
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             slot_draw_item(old);
             slot_draw_item(slot_sel);
         } else if (in_pressed & IN_DOWN) {
             uint8_t old = slot_sel;
             slot_sel = (uint8_t)((slot_sel + 1) % SAVE_SLOTS);
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             slot_draw_item(old);
             slot_draw_item(slot_sel);
         } else if (in_pressed & IN_B) {
             slot_mode = 0;
-            sfx_player(SFX_BLIP, SFX_PRI_LOW);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
             title_draw_menu();
         } else if (in_pressed & (IN_X | IN_SELECT)) {
             if (slot_info[slot_sel].status != SAVE_EMPTY) {
                 slot_ask = ASK_ERASE;
-                sfx_player(SFX_BLIP, SFX_PRI_LOW);
+                sfx_play(SFX_BLIP, SFX_PRI_LOW);
                 slot_draw_footer();
             } else {
-                sfx_player(SFX_DENY, SFX_PRI_LOW);
+                sfx_play(SFX_DENY, SFX_PRI_LOW);
             }
         } else if (in_pressed & IN_A) {
             if (slot_mode == 1) {
                 if (slot_info[slot_sel].status == SAVE_EMPTY)
                     return start_voyage();
                 slot_ask = ASK_REPLACE;
-                sfx_player(SFX_BLIP, SFX_PRI_LOW);
+                sfx_play(SFX_BLIP, SFX_PRI_LOW);
                 slot_draw_footer();
             } else {
                 g_save_slot = slot_sel;
@@ -253,7 +253,7 @@ __attribute__((noinline)) title_action_t title_update(void)
                     galaxy_generate(g_voy.seed, g_voy.galaxy_gen);
                     return TITLE_GO_VOYAGE;
                 } else {
-                    sfx_player(SFX_DENY, SFX_PRI_LOW);
+                    sfx_play(SFX_DENY, SFX_PRI_LOW);
                 }
             }
         }

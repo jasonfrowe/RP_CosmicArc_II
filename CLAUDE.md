@@ -37,6 +37,13 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
   `static const char x[N][M]` for a table (count the NUL: the compiler doesn't warn). In S, the biggest, it gains nothing.
 - **Never give `music_play()` a string from an overlay**: it keeps the pointer.
 
+## Screen and sound
+- **`video_set_mode()` shows nothing until the next `video_commit()`.** Call it first, then fill the maps and the text in the
+  same frame's work: shown earlier, the last screen's map appears in the new one's tiles.
+- Music has all nine channels of the OPL2 (the tracks use 0-5). `sfx_play(id, priority)`: effects are on the PSG, in four
+  lanes (`gen/sfx_ids.h`), and the big moments are samples on the PCM device, one at a time. As in MegaGammaForce.
+- `music/pcm/*.wav` may be edited or replaced by the user: `gen_sfx.py` keeps those there unless given `--pcm`.
+
 ## Saves (`src/save.h`)
 - Three slots, `SAVE:ca2_s<N>.dat`: a header (mark, version, size, checksum), then `voyage_t`. Written as `.new`, then
   renamed over the old.

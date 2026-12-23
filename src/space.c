@@ -222,14 +222,14 @@ static void spawn_boom(int16_t x, int16_t y)
 static void ark_damage(uint8_t dmg)
 {
     s_ark_hit = true;
-    sfx_enemy(SFX_ARK_HIT, SFX_PRI_HIT);
+    sfx_play(SFX_ARK_HIT, SFX_PRI_HIT);
     if (g_voy.energy <= dmg) {
         g_voy.energy = 0;
         s_state = SS_LOST;
         s_timer = 40;
         spawn_boom(ARK_CX - 14, ARK_CY - 4);
         spawn_boom(ARK_CX + 14, ARK_CY + 4);
-        sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
+        sfx_play(SFX_ARK_LOST, SFX_PRI_TOP);
         msg_center(1, "ARK DESTROYED!", C_RED);
     } else {
         g_voy.energy -= dmg;
@@ -286,7 +286,7 @@ static void hit_rock(uint8_t idx, uint8_t dmg, bool pays_energy)
     rock_t *r = &rocks[idx];
     if (r->hp > dmg) {
         r->hp -= dmg;
-        sfx_enemy(SFX_ROCK_HIT, SFX_PRI_SHOT);
+        sfx_play(SFX_ROCK_HIT, SFX_PRI_SHOT);
         return;
     }
 
@@ -296,7 +296,7 @@ static void hit_rock(uint8_t idx, uint8_t dmg, bool pays_energy)
     r->type = RK_FREE;
 
     spawn_boom(FROM_FP(rx), FROM_FP(ry));
-    sfx_enemy(SFX_ROCK_HIT, SFX_PRI_HIT);
+    sfx_play(SFX_ROCK_HIT, SFX_PRI_HIT);
     if (pays_energy)
         energy_pay(KILL_PAY);
 
@@ -370,7 +370,7 @@ static void kill_pirate(uint8_t idx)
     uint8_t t = p->type;
     p->type = PR_FREE;
     spawn_boom(px, py);
-    sfx_enemy(SFX_BOOM, SFX_PRI_HIT);
+    sfx_play(t == PR_GUN ? SFX_BIG_BOOM : SFX_BOOM, SFX_PRI_HIT);
 
     if (t == PR_RAID || t == PR_GUN) {
         g_voy.kills++;
@@ -388,11 +388,11 @@ static void fighter_hurt(uint8_t dmg)
         ft_st = FT_DEAD;
         ft_rebuild_tm = FT_REBUILD;
         spawn_boom(FROM_FP(ft_x), FROM_FP(ft_y));
-        sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
+        sfx_play(SFX_SHIP_LOST, SFX_PRI_EVENT);
         msg_flash("FIGHTER LOST - REBUILDING", C_ORANGE, 90);
     } else {
         ft_teth -= dmg;
-        sfx_enemy(SFX_ARK_HIT, SFX_PRI_HIT);
+        sfx_play(SFX_ARK_HIT, SFX_PRI_HIT);
     }
 }
 
@@ -512,7 +512,7 @@ static void update_ark_weapons(void)
                     s_fire_cool = FIRE_GAP;
                     if (g_voy.energy > SHOT_COST) g_voy.energy -= SHOT_COST;
                     else g_voy.energy = 0;
-                    sfx_player(SFX_LASER, SFX_PRI_SHOT);
+                    sfx_play(SFX_LASER, SFX_PRI_SHOT);
                     break;
                 }
             }
@@ -546,7 +546,7 @@ static void update_ark_weapons(void)
                 spawn_shot(SH_TURRET, ARK_CX, ARK_CY, vx, vy, 45);
                 g_voy.energy -= SHOT_COST;
                 tu_cool = TU_GAP;
-                sfx_player(SFX_LASER, SFX_PRI_LOW);
+                sfx_play(SFX_LASER, SFX_PRI_LOW);
             }
         }
     }
@@ -558,7 +558,7 @@ static void update_fighter(void)
         if (ft_rebuild_tm > 0 && --ft_rebuild_tm == 0) {
             ft_st = FT_DOCK;
             ft_teth = FT_TETH_MAX;
-            sfx_player(SFX_DOCK, SFX_PRI_EVENT);
+            sfx_play(SFX_DOCK, SFX_PRI_EVENT);
         }
         return;
     }
@@ -578,7 +578,7 @@ static void update_fighter(void)
             ft_vy = 16;
             ft_ang = 64;
             ft_drain_tm = FT_DRAIN;
-            sfx_player(SFX_LAUNCH, SFX_PRI_EVENT);
+            sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
         }
         return;
     }
@@ -589,7 +589,7 @@ static void update_fighter(void)
         if (hypot_u16(dx, dy) < 8) {
             ft_st = FT_DOCK;
             ft_drain_tm = FT_CHARGE;
-            sfx_player(SFX_DOCK, SFX_PRI_EVENT);
+            sfx_play(SFX_DOCK, SFX_PRI_EVENT);
             return;
         }
         uint8_t a = atan2_u8(dy, dx);
@@ -602,7 +602,7 @@ static void update_fighter(void)
     /* FT_OUT */
     if ((in_pressed & IN_BTN2) || ft_teth == 0) {
         ft_st = FT_HOMING;
-        sfx_player(SFX_LAUNCH, SFX_PRI_LOW);
+        sfx_play(SFX_LAUNCH, SFX_PRI_LOW);
         return;
     }
 
@@ -642,7 +642,7 @@ static void update_fighter(void)
         spawn_shot(SH_FIGHTER, fx + ox, fy + oy, svx + (ft_vx >> 1), svy + (ft_vy >> 1), FT_SHLIFE);
         spawn_shot(SH_FIGHTER, fx - ox, fy - oy, svx + (ft_vx >> 1), svy + (ft_vy >> 1), FT_SHLIFE);
         ft_cool = FT_GAP;
-        sfx_player(SFX_BLASTER, SFX_PRI_SHOT);
+        sfx_play(SFX_BLASTER, SFX_PRI_SHOT);
     }
 }
 
@@ -679,7 +679,7 @@ static void update_pirates(void)
                 uint8_t aim = atan2_u8(dy_ark, dx_ark);
                 polar_to_rect(36, aim, &svx, &svy);
                 spawn_shot(SH_PIRATE, px, py, svx, svy, 85);
-                sfx_enemy(SFX_PSHOT, SFX_PRI_LOW);
+                sfx_play(SFX_PSHOT, SFX_PRI_LOW);
                 p->timer = (uint8_t)(70 + (rng_u8() & 63u));
             }
         } else if (p->type == PR_GUN) {
@@ -703,7 +703,7 @@ static void update_pirates(void)
                             pirates[m].ang = atan2_u8(dy_ark, dx_ark);
                             pirates[m].timer = 0;
                             active_missiles++;
-                            sfx_enemy(SFX_PSHOT, SFX_PRI_SHOT);
+                            sfx_play(SFX_PSHOT, SFX_PRI_SHOT);
                             break;
                         }
                     }
@@ -799,7 +799,7 @@ static void update_rocks_and_projectiles(void)
                     energy_pay(KILL_PAY);
                 } else {
                     pirates[p].hp -= 2;
-                    sfx_enemy(SFX_ROCK_HIT, SFX_PRI_SHOT);
+                    sfx_play(SFX_ROCK_HIT, SFX_PRI_SHOT);
                 }
                 break;
             }
@@ -855,7 +855,7 @@ static void update_rocks_and_projectiles(void)
                         if (pays) energy_pay(KILL_PAY);
                     } else {
                         pirates[p].hp -= dmg;
-                        sfx_enemy(SFX_ROCK_HIT, SFX_PRI_SHOT);
+                        sfx_play(SFX_ROCK_HIT, SFX_PRI_SHOT);
                     }
                     break;
                 }
@@ -910,7 +910,7 @@ static void update_rocks_and_projectiles(void)
         if (ft_st == FT_OUT && hypot_u16(px - FROM_FP(ft_x), py - FROM_FP(ft_y)) < 14) {
             pods[i].life = 0;
             energy_pay(POD_PAY);
-            sfx_player(SFX_PICKUP, SFX_PRI_EVENT);
+            sfx_play(SFX_PICKUP, SFX_PRI_EVENT);
             msg_flash("+16 ENERGY SALVAGE", C_GREEN, 50);
         }
     }
@@ -991,7 +991,7 @@ static void update_spawner(void)
         s_timer = 75;
         if (!s_ark_hit) ach_set(ACH_UNTOUCHED);
         if (s_wave >= WV_TOP) ach_set(ACH_DEEPRAID);
-        sfx_player(SFX_FANFARE, SFX_PRI_EVENT);
+        sfx_play(SFX_FANFARE, SFX_PRI_EVENT);
         msg_center(1, "WAVE CLEAR!", C_GREEN);
     }
 }
@@ -1216,7 +1216,7 @@ __attribute__((noinline)) void escape_enter(void)
     hud_top_clear();
     hud_top_str(10, 0, "EMERGENCY ESCAPE POD", C_RED);
     music_stop();
-    sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
+    sfx_play(SFX_BOOM, SFX_PRI_TOP);
     ach_set(ACH_LIFEBOAT);
 }
 

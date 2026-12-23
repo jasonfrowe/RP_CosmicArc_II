@@ -239,12 +239,12 @@ static int16_t wrap_dx(int16_t a, int16_t b)
 
 static void planet_ark_damage(uint8_t dmg)
 {
-    sfx_enemy(SFX_ARK_HIT, SFX_PRI_HIT);
+    sfx_play(SFX_ARK_HIT, SFX_PRI_HIT);
     if (g_voy.energy <= dmg) {
         g_voy.energy = 0;
         p_state = PS_LOST;
         p_timer = 40;
-        sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
+        sfx_play(SFX_ARK_LOST, SFX_PRI_TOP);
         msg_center(1, T("ARK DESTROYED!"), C_RED);
     } else {
         g_voy.energy -= dmg;
@@ -276,7 +276,7 @@ static void kill_shuttle(void)
     shu_st = SHU_DEAD;
     shu_rebuild_tm = 150;
     shu_beaming = false;
-    sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
+    sfx_play(SFX_SHIP_LOST, SFX_PRI_EVENT);
     msg_flash(T("SHUTTLE DESTROYED!"), C_RED, 75);
     planet_ark_damage(12);
 }
@@ -295,20 +295,20 @@ static void deliver_cargo(void)
         p_caught++;
         if (p_sector < GX_SECTORS && g_voy.planet_miss[p_sector] < PL_POP_MAX)
             g_voy.planet_miss[p_sector]++;
-        sfx_player(SFX_PICKUP, SFX_PRI_EVENT);
+        sfx_play(SFX_PICKUP, SFX_PRI_EVENT);
         msg_flash(T("SPECIMEN DELIVERED +12 EN"), C_GREEN, 60);
     } else if (shu_cargo == CARGO_ORE) {
         crates[shu_cargo_idx].active = 0;
         uint8_t room = (uint8_t)(voy_holds_max() - voy_holds_used());
         uint8_t add = (room < 5) ? room : 5;
         g_voy.ore += add;
-        sfx_player(SFX_PICKUP, SFX_PRI_EVENT);
+        sfx_play(SFX_PICKUP, SFX_PRI_EVENT);
         if (add) msg_flash(T("ORE CRATE STORED"), C_GOLD, 60);
         else msg_flash(T("HOLDS FULL: ORE LEFT BEHIND"), C_RED, 60);
     } else if (shu_cargo == CARGO_RELIC) {
         crates[shu_cargo_idx].active = 0;
         g_voy.relic_state = 1;
-        sfx_player(SFX_FANFARE, SFX_PRI_TOP);
+        sfx_play(SFX_RELIC, SFX_PRI_TOP);
         msg_flash(T("RELIC ABOARD! RETURN TO PORT"), C_MAGENTA, 90);
     }
     shu_cargo = CARGO_NONE;
@@ -323,7 +323,7 @@ static void deliver_cargo(void)
         p_state = PS_CLEAR;
         p_timer = 75;
         if (!p_shuttle_lost && p_pop_init > 0) ach_set(ACH_SWEEP);
-        sfx_player(SFX_FANFARE, SFX_PRI_TOP);
+        sfx_play(SFX_FANFARE, SFX_PRI_TOP);
         msg_center(1, T("PLANET CLEAR!"), C_GREEN);
     }
 }
@@ -447,7 +447,10 @@ __attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, ui
     p_world = (world_idx < NUM_WORLDS) ? world_idx : 0;
     p_level = (level < 1) ? 1 : (level > 5 ? 5 : level);
     p_sector = sector_idx;
-    p_pop_init = (pop > MAX_CREATURES) ? MAX_CREATURES : pop;
+    /* 2 to 4 creatures are out (4 half the time), but no more than the planet has left */
+    p_pop_init = rng_u8() & 3u;
+    p_pop_init = (p_pop_init == 3) ? 4 : (uint8_t)(p_pop_init + 2);
+    if (p_pop_init > pop) p_pop_init = pop;
     p_caught = 0;
     p_shuttle_lost = false;
     p_state = PS_ARRIVE;
@@ -588,7 +591,7 @@ static void update_shuttle_and_beam(void)
             shu_wx = ARK_WX;
             shu_y = PL_DOCK_Y;
             shu_vx = 0;
-            sfx_player(SFX_DOCK, SFX_PRI_EVENT);
+            sfx_play(SFX_DOCK, SFX_PRI_EVENT);
         }
         return;
     }
@@ -618,7 +621,7 @@ static void update_shuttle_and_beam(void)
             if (++shu_launch_hold >= 6) {
                 shu_st = SHU_AUTO_OUT;
                 shu_launch_hold = 0;
-                sfx_player(SFX_LAUNCH, SFX_PRI_EVENT);
+                sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
             }
         } else {
             shu_launch_hold = 0;
@@ -648,7 +651,7 @@ static void update_shuttle_and_beam(void)
                 shu_y = PL_DOCK_Y;
                 shu_st = SHU_DOCKED;
                 shu_vx = 0;
-                sfx_player(SFX_DOCK, SFX_PRI_EVENT);
+                sfx_play(SFX_DOCK, SFX_PRI_EVENT);
                 deliver_cargo();
             }
         }
@@ -659,7 +662,7 @@ static void update_shuttle_and_beam(void)
     /* Drop cargo with Button 2 */
     if ((in_pressed & IN_BTN2) && shu_cargo != CARGO_NONE) {
         drop_cargo();
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
     }
 
     /* Tractor beam with Button 1 (stops shuttle dead!) */
@@ -667,7 +670,7 @@ static void update_shuttle_and_beam(void)
         shu_beaming = true;
         shu_vx = 0;
         if ((g_frame & 15u) == 0)
-            sfx_player(SFX_BEAM, SFX_PRI_LOW);
+            sfx_play(SFX_BEAM, SFX_PRI_LOW);
 
         /* Lift a creature or crate under the shuttle (one at a time) */
         bool busy = false;
@@ -692,7 +695,7 @@ static void update_shuttle_and_beam(void)
                         c->active = 3;
                         shu_cargo = CARGO_CREATURE;
                         shu_cargo_idx = i;
-                        sfx_player(SFX_PICKUP, SFX_PRI_EVENT);
+                        sfx_play(SFX_PICKUP, SFX_PRI_EVENT);
                     }
                 }
                 break;
@@ -709,7 +712,7 @@ static void update_shuttle_and_beam(void)
                         k->active = 3;
                         shu_cargo = k->is_relic ? CARGO_RELIC : CARGO_ORE;
                         shu_cargo_idx = i;
-                        sfx_player(SFX_PICKUP, SFX_PRI_EVENT);
+                        sfx_play(SFX_PICKUP, SFX_PRI_EVENT);
                     }
                     break;
                 }
@@ -938,7 +941,7 @@ static void update_defenses(void)
     if (pulse_warn > 0) {
         if (--pulse_warn == 0) {
             pulse_on = 6;
-            sfx_enemy(SFX_PULSE, SFX_PRI_HIT);
+            sfx_play(SFX_PULSE, SFX_PRI_HIT);
         }
         return;
     }
@@ -958,7 +961,7 @@ static void update_storm(void)
             storm_phase = 1;
             storm_delay = 10u * 60u;
             music_play("ROM:Pirates.vgm");
-            sfx_enemy(SFX_KLAXON, SFX_PRI_TOP);
+            sfx_play(SFX_KLAXON, SFX_PRI_TOP);
             msg_flash(T("STORM COMING - DOCK NOW!"), C_RED, 120);
         }
         return;
@@ -966,7 +969,7 @@ static void update_storm(void)
 
     if (storm_phase == 1) {
         if ((storm_delay % 120u) == 0 && storm_delay > 0)
-            sfx_enemy(SFX_KLAXON, SFX_PRI_EVENT);
+            sfx_play(SFX_KLAXON, SFX_PRI_EVENT);
         if (--storm_delay == 0) {
             storm_phase = 2;
             storm_dir = rng_u8() % 3u; /* 0=top, 1=left, 2=right */
@@ -996,7 +999,7 @@ static void update_storm(void)
                 ark_bolt_y = ARK_ORBIT_Y + 14;
                 ark_bolt_dx = (j == 2) ? 5 : ((j == 6) ? -5 : 0);
                 ark_bolt_dy = (j == 0) ? -4 : 0;
-                sfx_player(SFX_LASER, SFX_PRI_SHOT);
+                sfx_play(SFX_LASER, SFX_PRI_SHOT);
             }
         }
         prev_joy = j;
@@ -1012,7 +1015,7 @@ static void update_storm(void)
                 storm_phase = 3;
                 g_voy.storms++;
                 ach_check_all();
-                sfx_enemy(SFX_BOOM, SFX_PRI_TOP);
+                sfx_play(SFX_BIG_BOOM, SFX_PRI_TOP);
                 msg_center(1, T("ALL CLEAR!"), C_GREEN);
                 p_state = PS_CLEAR;
                 p_timer = 75;

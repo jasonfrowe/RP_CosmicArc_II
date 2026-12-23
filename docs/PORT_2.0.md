@@ -47,8 +47,7 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
 > a planet, and the beam lifts one even with full holds, or a planet couldn't be cleared; every galaxy, old ones too, has a
 > SKITTER planet (`g_gx.blink`). NEW VOYAGE asks before it replaces a voyage.
 >
-> **Not in this list, and still different from the 7800:** a planet has all its creatures out (4 less those taken); the
-> 7800 has 2-4, never more than are left.
+> Not in this list, but done too: a planet has 2-4 creatures out, never more than are left (all of them, before).
 
 | | | Port before | 7800 |
 |---|---|---|---|

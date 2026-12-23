@@ -18,6 +18,7 @@ typedef enum {
 extern mode5_csprite_t spr[SPR_TOTAL_COUNT];
 
 void video_init(void);
+/* Takes effect at the next video_commit(): fill the maps and text after calling it. */
 void video_set_mode(vid_mode_t mode, uint8_t world_idx);
 void video_commit(void);
 void video_twinkle_stars(uint8_t frame);

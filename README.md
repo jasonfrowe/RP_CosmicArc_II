@@ -20,7 +20,7 @@ A full port of **Cosmic Arc II** (originally built for the Atari 7800 + AstroCar
 - **Starports & Economy**: Tabbed menus for Commodities (dynamic stock & tier pricing + Relic rumours), Bio-Bounty (sell specimens or keep 2/2 pairs for the Ark manifest), Shipyard (energy recharge, hull upgrades up to 250, cargo holds 10/15/20), and Safe Space Bank (savings survive Ark loss).
 - **Escape Pod & 16 Achievements**: Losing the Ark launches the emergency escape pod back to Sector 1 (keeping bank savings, star chart, achievements, and about three in four of the upgrades). Track 16 achievements on the 4×4 Achievements screen.
 - **3-Slot Persistence**: The voyage is saved as you play, to `SAVE:ca2_s0.dat` .. `ca2_s2.dat`. Voyages from 1.0 still load, and are converted: 1.0 can't read them afterwards, so keep a copy of the `.sav` if you want to go back.
-- **OPL2 FM Audio**: 5 looping streamed VGM music tracks (`Title`, `Map`, `Space`, `Pirates`, `Planet`) on channels 0–5 plus 16 priority-managed FM sound effects on channels 7–8.
+- **Audio on all three devices**: 5 looping streamed VGM music tracks (`Title`, `Map`, `Space`, `Pirates`, `Planet`) on the OPL2, 15 sound effects in four prioritized lanes on the PSG, and samples on the PCM device for the big moments: the Ark or a ship lost, the big explosions, the storm's klaxon and the Relic.
 - **No MathUnit Required**: Software fixed-point trig, octant `atan2`, fast `hypot`, and 32-bit xorshift RNG in `src/math_fixed.c` running natively on the 8 MHz 65C02.
 
 | Deep Space | Fighter & Pirates | Planet Extraction |
@@ -69,7 +69,7 @@ All generated assets are committed, and can be regenerated with standard-library
 
 ```bash
 python3 tools/gen_art.py    # 4bpp indexed PNG sprite & tile sheets + src/gen/assets.h
-python3 tools/gen_sfx.py    # music/sfx.bin + src/gen/sfx_ids.h
+python3 tools/gen_sfx.py    # music/sfx.bin + src/gen/sfx_ids.h; with --pcm, music/pcm/*.wav too
 python3 tools/gen_music.py  # music/{Title,Map,Space,Pirates,Planet}.vgm
 ```
 

@@ -27,8 +27,7 @@ void music_stop(void)
         vgm_close(&player);
     player.fd = -1;
     current = NULL;
-    /* Key off the seven music channels; 7 and 8 belong to the SFX. */
-    for (uint8_t ch = 0; ch < 7; ch++)
+    for (uint8_t ch = 0; ch < 9; ch++) /* the OPL2 is all the music's */
         opl_write((uint8_t)(0xB0 + ch), 0);
 }
 

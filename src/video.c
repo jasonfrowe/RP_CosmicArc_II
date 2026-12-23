@@ -13,6 +13,9 @@ static uint8_t msg_timer;
 static mode2_config_t bg0_cfg, bg1_cfg, hud_top_bg_cfg, hud_bot_bg_cfg;
 static bool scroll_dirty;
 
+/* What's on screen, and what the next video_commit() is to show. */
+static vid_mode_t shown, coming;
+
 static void put_cell(mode1_4bpp_data_t *c, uint8_t ch, uint8_t fg, uint8_t bg)
 {
     c->glyph_code = ch;
@@ -136,11 +139,23 @@ static void __attribute__((noinline)) set_bg_cfg(mode2_config_t *c, uint16_t add
     xram0_write(addr, c, sizeof(*c));
 }
 
+static void move_txt(int16_t y)
+{
+    xram0_poke16((uint16_t)(XRAM_TXT_CONFIG + offsetof(mode1_config_t, y_pos_px)), (uint16_t)y);
+}
+
+/* The new screen stays off until the next video_commit(), so that the caller has filled its
+ * maps by then: shown at once, the last screen's map would be drawn in the new one's tiles. */
 void video_set_mode(vid_mode_t mode, uint8_t world_idx)
 {
-    /* Reset canvas to clear previous plane registrations cleanly */
-    xreg_vga_canvas(CANVAS_320X240);
     spr_hide_all();
+    coming = mode;
+    if (mode == shown && mode == VID_MODE_MENU) {
+        move_txt(SCREEN_H); /* only the text changes: the stars stay */
+        return;
+    }
+    xreg_vga_canvas(CANVAS_320X240); /* turns every plane off */
+    shown = VID_MODE_NONE;
     msg_clear();
 
     if (mode != VID_MODE_PLANET) {
@@ -148,13 +163,26 @@ void video_set_mode(vid_mode_t mode, uint8_t world_idx)
                    XRAM_MAP_SPACE, PAL_ADDR(PAL_SPACE_BG), XRAM_TILES_SPACE);
     }
 
+    if (mode == VID_MODE_CHART) {
+        set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, false, 32, TXT_COLS, 17,
+                   XRAM_MAP_PSKY, PAL_ADDR(PAL_HUD), XRAM_TILES_HUD);
+    } else if (mode == VID_MODE_PLANET) {
+        if (world_idx >= 6) world_idx = 0;
+        uint16_t pal = PAL_ADDR(PAL_WORLD_0 + world_idx);
+        set_bg_cfg(&bg0_cfg, XRAM_BG0_CONFIG, true, 16, PSKY_MAP_COLS, PSKY_MAP_ROWS,
+                   XRAM_MAP_PSKY, pal, XRAM_TILES_PLANET);
+        set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, true, 16, PGND_MAP_COLS, PGND_MAP_ROWS,
+                   XRAM_MAP_PGND, pal, XRAM_TILES_PLANET);
+    }
+}
+
+static void show_planes(vid_mode_t mode)
+{
     if (mode == VID_MODE_MENU) {
         vga_m2(XRAM_BG0_CONFIG, 0, 0, SCREEN_H);
         xreg_vga_mode5(MODE5_CUSTOM, XRAM_SPR, SPR_TOTAL_COUNT, 1, 0, SCREEN_H);
         vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
     } else if (mode == VID_MODE_CHART) {
-        set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, false, 32, TXT_COLS, 17,
-                   XRAM_MAP_PSKY, PAL_ADDR(PAL_HUD), XRAM_TILES_HUD);
         vga_m2(XRAM_BG0_CONFIG, 0, 0, SCREEN_H);
         vga_m2(XRAM_BG1_CONFIG, 1, 32, 168);
         vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
@@ -165,12 +193,6 @@ void video_set_mode(vid_mode_t mode, uint8_t world_idx)
         vga_m1(XRAM_HUD_TOP_CONFIG, 2, 0, 16);
         vga_m1(XRAM_MSG_CONFIG, 2, MSG_Y, MSG_Y + MSG_ROWS * 8);
     } else if (mode == VID_MODE_PLANET) {
-        if (world_idx >= 6) world_idx = 0;
-        uint16_t pal = PAL_ADDR(PAL_WORLD_0 + world_idx);
-        set_bg_cfg(&bg0_cfg, XRAM_BG0_CONFIG, true, 16, PSKY_MAP_COLS, PSKY_MAP_ROWS,
-                   XRAM_MAP_PSKY, pal, XRAM_TILES_PLANET);
-        set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, true, 16, PGND_MAP_COLS, PGND_MAP_ROWS,
-                   XRAM_MAP_PGND, pal, XRAM_TILES_PLANET);
         vga_m2(XRAM_HUD_TOP_BG_CFG, 0, 0, 16);
         vga_m2(XRAM_BG0_CONFIG, 0, 16, 224);
         vga_m2(XRAM_HUD_BOT_BG_CFG, 0, 224, 240);
@@ -180,7 +202,6 @@ void video_set_mode(vid_mode_t mode, uint8_t world_idx)
         vga_m1(XRAM_HUD_BOT_CONFIG, 2, 224, 240);
         vga_m1(XRAM_MSG_CONFIG, 2, MSG_Y, MSG_Y + MSG_ROWS * 8);
     }
-    video_commit();
 }
 
 void video_set_planet_scroll(int16_t cam_x)
@@ -224,6 +245,13 @@ void video_commit(void)
         xram0_write((uint16_t)(XRAM_BG1_CONFIG + offsetof(mode2_config_t, x_pos_px)),
                     &bg1_cfg.x_pos_px, 2);
         scroll_dirty = false;
+    }
+    if (coming != VID_MODE_NONE) {
+        if (coming != shown)
+            show_planes(coming);
+        move_txt(0);
+        shown = coming;
+        coming = VID_MODE_NONE;
     }
 }
 

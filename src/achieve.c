@@ -137,21 +137,21 @@ __attribute__((noinline)) ach_action_t achieve_update(void)
     if (in_pressed & IN_DOWN)  ac_sel = (uint8_t)((ac_sel + 4u) & 15u);
 
     if (ac_sel != old) {
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
         achieve_draw_card(old);
         achieve_draw_card(ac_sel);
         achieve_draw_desc();
     }
     if (in_pressed & IN_L1) {
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
         return ACH_PREV;
     }
     if (in_pressed & IN_R1) {
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
         return ACH_NEXT;
     }
     if (in_pressed & IN_B) {
-        sfx_player(SFX_BLIP, SFX_PRI_LOW);
+        sfx_play(SFX_BLIP, SFX_PRI_LOW);
         return ACH_BACK;
     }
     return ACH_STAY;
