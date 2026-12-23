@@ -29,8 +29,9 @@ def tap(key, frames=12):
 
 # New voyage -> port -> sector -> warp -> chart -> close-up -> achievements
 DOCS = ("run 20\nshot \"{out}/m1_title.png\"\n"
-        + tap("z") + tap("z", 20) + tap("x", 20) + tap("x", 15)  # past the opening
-        + "shot \"{out}/m4_port.png\"\n"
+        + tap("z") + tap("z", 20) + "shot \"{out}/m5_vault.png\"\n" + tap("z") * 2 + tap("z", 20)
+        + "shot \"{out}/m5_away.png\"\n" + tap("x", 20) + tap("x", 15)  # past the opening
+        + "shot \"{out}/m4_port.png\"\n" + tap("e") * 3 + "shot \"{out}/m5_talk.png\"\n"
         + tap("x", 15) + "shot \"{out}/m4_sector.png\"\n" + tap("s", 5) + tap("z")
         + tap("e") + "shot \"{out}/m4_chart.png\"\n"
         + tap("e") + "shot \"{out}/m4_closeup.png\"\n"

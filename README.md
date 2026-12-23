@@ -21,9 +21,13 @@ A full port of **Cosmic Arc II** (originally built for the Atari 7800 + AstroCar
 - **People & Jobs**: Each starport has someone to talk to, with a portrait and a standing with you, from POOR to FRIEND. Bring them creatures or carry their parcels before the last day, one job at a time. Trust brings a favour, friendship a keepsake; but good and evil people are paired off, and a job for one costs you with the other. Lady Zill steals.
 - **A Story**: A new voyage opens with the theft of the Ark. Six chapters follow, told by the people at the starports to someone they trust: what the ship was for, and what the Relic is. They have no deadlines, and `NEXT:` on the BIO tab says who to see. The Relic stays aboard until you choose to sell it, and there are two endings; the voyage goes on after either.
 - **Escape Pod & 18 Achievements**: Losing the Ark launches the emergency escape pod back to Sector 1 (keeping bank savings, star chart, achievements, and about three in four of the upgrades). Track 18 achievements on the Achievements screen.
-- **3-Slot Persistence**: The voyage is saved as you play, to `SAVE:ca2_s0.dat` .. `ca2_s2.dat`. Voyages from 1.0 still load, and are converted: 1.0 can't read them afterwards, so keep a copy of the `.sav` if you want to go back.
+- **3-Slot Persistence**: The voyage is saved as you play, to `SAVE:ca2_s0.dat` .. `ca2_s2.dat`. The web player keeps them too, in the browser. Voyages from 1.0 still load, and are converted: 1.0 can't read them afterwards, so keep a copy of the `.sav` if you want to go back.
 - **Audio on all three devices**: 5 looping streamed VGM music tracks (`Title`, `Map`, `Space`, `Pirates`, `Planet`) on the OPL2, 15 sound effects in four prioritized lanes on the PSG, and samples on the PCM device for the big moments: the Ark or a ship lost, the big explosions, the storm's klaxon and the Relic.
 - **No MathUnit Required**: Software fixed-point trig, octant `atan2`, fast `hypot`, and 32-bit xorshift RNG in `src/math_fixed.c` running natively on the 8 MHz 65C02.
+
+| The Opening | Setting Out | People & Jobs |
+|---|---|---|
+| ![The vault](docs/m5_vault.png) | ![Setting out](docs/m5_away.png) | ![Oma Brisk offers a job](docs/m5_talk.png) |
 
 | Deep Space | Fighter & Pirates | Planet Extraction |
 |---|---|---|

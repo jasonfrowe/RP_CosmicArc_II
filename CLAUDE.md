@@ -10,8 +10,8 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
   `~/.rp6502/llvm-mos/bin`. New source files go in `target_sources` in CMakeLists.txt.
 - **The `.sav` beside the ROM is the player's own voyages.** Give every emulator run its own `--save-file`
   (`run.py` and `playtest.py` do).
-- Every push to `main` builds and publishes https://jasonfrowe.github.io/RP_CosmicArc_II/RP_CosmicArc_II/. 2.0's work is
-  on the branch `v2.0`; merge only when the user says so.
+- Every push to `main` builds and publishes https://jasonfrowe.github.io/RP_CosmicArc_II/RP_CosmicArc_II/. Bigger
+  work goes on a branch; merge only when the user says so.
 - Hardware and OS docs: https://picocomputer.github.io/ (`vga`, `ria`, `api`, `port` for saves, `emu`, `sdk`).
 
 ## Test
