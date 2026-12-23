@@ -110,30 +110,35 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
 
 ## D. The story (7800: `docs/STORY.md`, `story/story.txt`)
 
-- [ ] D1. **The opening:** the vault, the stolen Ark, then Oma Brisk's advice. It can be
+> Done 2026-12-23, by the 7800's rules, with tests (`tests/chapters.py`). As built: `story.c` (chapters, deals, everyone
+> aboard) and `scene.c` (the pictures) are in the starport's overlay, now the biggest at 17.7K, for docking, TALK and the
+> pictures all lead into each other. 25.9K is still free. The pictures are the 7800's, 16 colours each. They stand still:
+> on the 7800 too, the glows its art notes ask for were never made.
+
+- [x] D1. **The opening:** the vault, the stolen Ark, then Oma Brisk's advice. It can be
   skipped, and the voyage starts **docked at sector 1**, not on the map.
-- [ ] D2. **Six chapters**, told on TALK before any talk of work. No deadlines, and they
+- [x] D2. **Six chapters**, told on TALK before any talk of work. No deadlines, and they
   don't use the job slot.
-- [ ] D3. **`NEXT:`** on the BIO tab: who to see for the next chapter.
-- [ ] D4. **Lady Zill's lens and her offer** (10,000, 5,000 or a gift, by standing); her
+- [x] D3. **`NEXT:`** on the BIO tab: who to see for the next chapter.
+- [x] D4. **Lady Zill's lens and her offer** (10,000, 5,000 or a gift, by standing); her
   pirates hunt you while you carry the Relic and don't have the lens.
-- [ ] D5. **The Relic stays aboard** until the player sells it, on the TRADE tab. RELIC is
+- [x] D5. **The Relic stays aboard** until the player sells it, on the TRADE tab. RELIC is
   earned on docking. Sold, Lady Zill will always sell it back. Now, docking sells it
   automatically. An old save with it already delivered must be able to buy it back.
-- [ ] D6. **Two endings**, with everyone coming aboard in the true one, and **THE ARK**, the
+- [x] D6. **Two endings**, with everyone coming aboard in the true one, and **THE ARK**, the
   18th achievement. The voyage goes on after either.
-- [ ] D7. **Five pictures** (`art/story/*.png`, 160 x 96) and **11 portraits** (`art/faces/`,
+- [x] D7. **Five pictures** (`art/story/*.png`, 160 x 96) and **11 portraits** (`art/faces/`,
   56 x 64). They're PNGs already: at 4 bits a pixel, 7.5K a picture and 1.8K a portrait,
   so XRAM holds one of either easily. The port can show 16 colours, so they could be
   redrawn richer.
 
 ## E. Goes with the rest
 
-- [ ] E1. **18 achievements:** `ach_bits` and `popcount16` are 16 bits, the cursor wraps at
+- [x] E1. **18 achievements:** `ach_bits` and `popcount16` are 16 bits, the cursor wraps at
   16, the screen says `/16`, and a fifth row runs into the description box.
-- [ ] E2. **Names:** the 7800 says BURROWER and BLINKER for the port's DODGER and SKITTER,
+- [x] E2. **Names:** the 7800 says BURROWER and BLINKER for the port's DODGER and SKITTER,
   and the story's words use them. Easiest to rename here.
-- [ ] E3. The manual, README and `tools/playtest.py`, for all of it.
+- [x] E3. The manual, README and `tools/playtest.py`, for all of it.
 
 ## Already in the port
 The holds count on a planet, warping from the star chart, tab bars, leaving a planet

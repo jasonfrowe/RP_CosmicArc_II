@@ -17,7 +17,8 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 ## Test
 - `python3 tests/run.py` (a few seconds): before every commit to the game. All must pass. A new feature or a fixed bug
   gets a test: `tests/<name>.txt`, whose commands are explained at the top of run.py; saves are tested in
-  `tests/saves.py`, rules that need many tries in `tests/rules.py`, people and jobs in `tests/jobs.py`. Look at the pictures too (`--out DIR`).
+  `tests/saves.py`, rules that need many tries in `tests/rules.py`, people and
+  jobs in `tests/jobs.py`, the story in `tests/chapters.py`. Look at the pictures too (`--out DIR`).
 - `python3 tools/playtest.py SCRIPT.txt [--out DIR]` for one look.
 - The title remembers its cursor, and the map builds its menu on entry: after poking `voy.sector`, leave the map
   (to the achievements, say) and come back.
@@ -27,7 +28,7 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 ## Memory: overlays
 - The build prints what's left, from `tools/ovlcheck.py`. Under 1 KB for the stack fails the link.
 - One slot (`src/overlay.ld`) holds the running mode's code and constants: **T** title, slot picker, `saveload.c` and the
-  galaxy generator; **M** map and achievements; **D** starport; **S** deep space and the escape pod; **P** planet.
+  galaxy generator; **M** map and achievements; **D** starport, TALK and the story (the biggest); **S** deep space and the escape pod; **P** planet.
   Only `set_mode()` in main.c loads one.
 - **An overlay may use itself and the resident code, never another overlay.** What two modes need is resident: `galaxy.c`,
   `people.c`, `save.c`, `video.c`, `main.c`'s `voy_*` and `ach_*`. Entry points are `__attribute__((noinline))` and listed in
@@ -35,7 +36,7 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 - **Equal constant tables get merged, even across overlays**, and the one copy left may be in the wrong one.
   `ovlcheck.py` catches it; the fix is one resident table that both use (`gdx`, `gdy`).
 - Variables stay resident. So do string literals: write `T("...")` (overlay.h) to put one in the overlay, or a
-  `static const char x[N][M]` for a table (count the NUL: the compiler doesn't warn). In S, the biggest, it gains nothing.
+  `static const char x[N][M]` for a table (count the NUL: the compiler doesn't warn). In the biggest it gains nothing.
 - **Never give `music_play()` a string from an overlay**: it keeps the pointer.
 
 ## Screen and sound
@@ -50,6 +51,14 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
   offers. **A port's person is `person_at(sector)`**, by order of sector, not `galaxy_port_index()`.
 - `story/people.txt` and `images/faces/` make `ROM:people.bin` and `people_gen.h` as the game is built (`tools/people.py`).
 - An offer comes from the seed, the person and the stardate, never from `rng_u8()`: a reload mustn't give another.
+
+## The story (section D; the 7800's `docs/STORY.md`)
+- `story.c`: `voy.story` is the step it's at, the table `steps[]` what each waits for; it comes before a keepsake and any talk of
+  work. `scene.c`: the pictures. `port.c` moves between them and the port (`after_scene()`, `after_story()`).
+- `story/story.txt` and `images/story/` make `ROM:story.bin`, `ROM:scenes.bin` and `story_gen.h` (`tools/story.py`). The
+  text is the 7800's, but for its BLINKERS.
+- `relic_state` 2 is sold (`relic_buyer` says to whom; Lady Zill sells it back) or, at step `ST_END`, lit.
+- Tests of other things at a port set `voy.story` to 12, over, or the story is told first.
 
 ## Saves (`src/save.h`)
 - Three slots, `SAVE:ca2_s<N>.dat`: a header (mark, version, size, checksum), then `voyage_t`. Written as `.new`, then

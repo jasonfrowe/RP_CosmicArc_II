@@ -17,6 +17,8 @@ import tempfile
 import zlib
 from pathlib import Path
 
+from png2bin import read_indexed_png
+
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build" / "llvm-mos" / "release" / "RP_CosmicArc_II"
 ROM = BUILD / "RP_CosmicArc_II.rp6502"
@@ -195,10 +197,11 @@ def capture_shots():
             f'shot "{IMG}/title.png"\n'
             f'press z\nrun 2\nrelease z\nrun 12\n'
             f'shot "{IMG}/slots.png"\n'
-            f'press z\nrun 2\nrelease z\nrun 18\n'
-            f'shot "{IMG}/sector.png"\n'
-            # Dock at Starport (item 0) and capture all 5 tabs
-            f'press z\nrun 2\nrelease z\nrun 15\n'
+            f'press z\nrun 2\nrelease z\nrun 20\n'
+            f'shot "{IMG}/story_vault.png"\n'
+            # Past the opening's pictures and Oma Brisk: docked at Sector 1. All 5 tabs
+            f'press x\nrun 2\nrelease x\nrun 20\n'
+            f'press x\nrun 2\nrelease x\nrun 15\n'
             f'shot "{IMG}/port_trade.png"\n'
             f'press e\nrun 2\nrelease e\nrun 10\n'
             f'shot "{IMG}/port_bio.png"\n'
@@ -209,7 +212,8 @@ def capture_shots():
             f'press e\nrun 2\nrelease e\nrun 10\n'
             f'shot "{IMG}/port_bank.png"\n'
             # Undock with B (x)
-            f'press x\nrun 2\nrelease x\nrun 12\n'
+            f'press x\nrun 2\nrelease x\nrun 18\n'
+            f'shot "{IMG}/sector.png"\n'
             # Warp twice to reveal a nice cluster on the Star Chart
             f'press s\nrun 2\nrelease s\nrun 5\n'
             f'press z\nrun 2\nrelease z\nrun 15\n'
@@ -282,6 +286,15 @@ def capture_shots():
 # ---------------------------------------------------------------------------
 # 2. Extract crisp 4x sprite cutouts from images/*.png
 # ---------------------------------------------------------------------------
+
+def extract_faces():
+    for path in sorted((ART / "faces").glob("*.png")):
+        w, h, px = read_indexed_png(str(path))  # 4 bits a pixel
+        data = path.read_bytes()
+        pal = data[data.index(b"PLTE") + 4:]
+        rgba = b"".join(pal[c * 3:c * 3 + 3] + b"\xff" for row in px for c in row)
+        write_png_rgba(IMG / f"face_{path.stem.split('_', 1)[1]}.png", *scale_rgba(w, h, rgba, 4))
+
 
 def extract_sprites():
     print("Extracting crisp sprite cutouts...")
@@ -420,6 +433,7 @@ def main():
     if args.shots:
         capture_shots()
     extract_sprites()
+    extract_faces()
     make_cover()
     if not args.no_pdf:
         build_pdf()

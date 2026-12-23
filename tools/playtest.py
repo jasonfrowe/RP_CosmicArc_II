@@ -27,11 +27,11 @@ def tap(key, frames=12):
     return f"press {key}\nrun 2\nrelease {key}\nrun {frames}\n"
 
 
-# New voyage -> sector -> port -> warp -> chart -> close-up -> achievements
+# New voyage -> port -> sector -> warp -> chart -> close-up -> achievements
 DOCS = ("run 20\nshot \"{out}/m1_title.png\"\n"
-        + tap("z") + tap("z", 15) + "shot \"{out}/m4_sector.png\"\n"
-        + tap("z", 15) + "shot \"{out}/m4_port.png\"\n"
-        + tap("x") + tap("s", 5) + tap("z")
+        + tap("z") + tap("z", 20) + tap("x", 20) + tap("x", 15)  # past the opening
+        + "shot \"{out}/m4_port.png\"\n"
+        + tap("x", 15) + "shot \"{out}/m4_sector.png\"\n" + tap("s", 5) + tap("z")
         + tap("e") + "shot \"{out}/m4_chart.png\"\n"
         + tap("e") + "shot \"{out}/m4_closeup.png\"\n"
         + tap("e") + "shot \"{out}/m4_achieve.png\"\n")
