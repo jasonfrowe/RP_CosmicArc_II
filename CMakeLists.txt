@@ -8,7 +8,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(ART_PYTHON ${Python3_EXECUTABLE})
 
 add_executable(RP_CosmicArc_II)
-rp6502_align(RP_CosmicArc_II "XRAM_(?!IMG_|TILES_|MAP_|SFX_DATA|PCM|PSG|KEYBOARD|GAMEPAD|TXT$|HUD_|MSG$).*")
+rp6502_align(RP_CosmicArc_II "XRAM_(?!IMG_|TILES_|MAP_|SFX_DATA|PCM|PSG|FACE$|KEYBOARD|GAMEPAD|TXT$|HUD_|MSG$).*")
 
 function(arc_sheet name w h xram_dest)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${name}.bin)
@@ -61,6 +61,22 @@ add_custom_command(
 )
 rp6502_asset(RP_CosmicArc_II pcm.bin ${CMAKE_CURRENT_BINARY_DIR}/pcm.bin)
 
+# The people at the starports: portraits and words (talk.c), and their names
+file(GLOB faces CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/images/faces/*.png)
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/people.bin ${CMAKE_CURRENT_BINARY_DIR}/gen/people_gen.h
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/gen
+    COMMAND ${ART_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/people.py ${CMAKE_CURRENT_SOURCE_DIR}/story/people.txt
+        ${CMAKE_CURRENT_SOURCE_DIR}/images/faces ${CMAKE_CURRENT_BINARY_DIR}/people.bin
+        ${CMAKE_CURRENT_BINARY_DIR}/gen/people_gen.h
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/people.py ${CMAKE_CURRENT_SOURCE_DIR}/tools/png2bin.py
+        ${CMAKE_CURRENT_SOURCE_DIR}/story/people.txt ${faces}
+    VERBATIM
+)
+target_sources(RP_CosmicArc_II PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/gen/people_gen.h)
+target_include_directories(RP_CosmicArc_II PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/gen)
+rp6502_asset(RP_CosmicArc_II people.bin ${CMAKE_CURRENT_BINARY_DIR}/people.bin)
+
 # Streamed OPL2 VGM Music Tracks
 foreach(track Title Map Space Pirates Planet)
     rp6502_asset(RP_CosmicArc_II ${track}.vgm music/${track}.vgm)
@@ -106,12 +122,14 @@ target_sources(RP_CosmicArc_II PRIVATE
     src/music.c
     src/opl.c
     src/overlay.c
+    src/people.c
     src/planet.c
     src/port.c
     src/save.c
     src/saveload.c
     src/sfx.c
     src/space.c
+    src/talk.c
     src/title.c
     src/vgm.c
     src/video.c

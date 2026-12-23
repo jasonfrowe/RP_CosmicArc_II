@@ -1,10 +1,11 @@
-/* 16 Achievements 4x4 Screen */
+/* Achievements Screen */
 
 #ifndef ACHIEVE_H
 #define ACHIEVE_H
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "game.h"
 
 typedef enum {
     ACH_STAY = 0,
@@ -13,7 +14,7 @@ typedef enum {
     ACH_NEXT  /* R1: wrap to Sector */
 } ach_action_t;
 
-extern const char ACH_NAMES[16][10]; /* in the map's overlay */
+extern const char ACH_NAMES[ACH_COUNT][10]; /* in the map's overlay */
 
 void         achieve_enter(void);
 ach_action_t achieve_update(void);

@@ -189,7 +189,7 @@ def run_emu(script, save_dir=None, seed=42):
 def capture_shots():
     print("Capturing screenshots via rp6502-emu...")
     with tempfile.TemporaryDirectory() as sdir:
-        # Voyage screens: Title, Slots, Sector, all 4 Starport tabs, Chart, Close-Up, Achievements
+        # Voyage screens: Title, Slots, Sector, all 5 Starport tabs, Chart, Close-Up, Achievements
         run_emu(
             f'run 25\n'
             f'shot "{IMG}/title.png"\n'
@@ -197,13 +197,15 @@ def capture_shots():
             f'shot "{IMG}/slots.png"\n'
             f'press z\nrun 2\nrelease z\nrun 18\n'
             f'shot "{IMG}/sector.png"\n'
-            # Dock at Starport (item 0) and capture all 4 tabs
+            # Dock at Starport (item 0) and capture all 5 tabs
             f'press z\nrun 2\nrelease z\nrun 15\n'
             f'shot "{IMG}/port_trade.png"\n'
             f'press e\nrun 2\nrelease e\nrun 10\n'
             f'shot "{IMG}/port_bio.png"\n'
             f'press e\nrun 2\nrelease e\nrun 10\n'
             f'shot "{IMG}/port_yard.png"\n'
+            f'press e\nrun 2\nrelease e\nrun 10\n'
+            f'shot "{IMG}/port_talk.png"\n'
             f'press e\nrun 2\nrelease e\nrun 10\n'
             f'shot "{IMG}/port_bank.png"\n'
             # Undock with B (x)

@@ -12,7 +12,8 @@ const char ACH_NAMES[ACH_COUNT][10] = {
     "PAIRS",     "SURVEY",   "ACE",      "CHARTED",
     "TYCOON",    "REFIT",    "RELIC",    "UNTOUCHED",
     "SWEEP",     "STORMS",   "FAR SHORE","DEEP RAID",
-    "MERCHANT",  "BANKER",   "LOADED",   "LIFEBOAT"
+    "MERCHANT",  "BANKER",   "LOADED",   "LIFEBOAT",
+    "KEEPSAKES"
 };
 
 static const char ACH_DESC[ACH_COUNT][40] = {
@@ -31,14 +32,16 @@ static const char ACH_DESC[ACH_COUNT][40] = {
     "SELL 50 COMMODITY UNITS AT PORTS",
     "SAVE 5,000 CREDITS IN THE BANK",
     "FILL ALL 20 CARGO HOLDS AT ONCE",
-    "RETURN HOME IN THE ESCAPE POD"
+    "RETURN HOME IN THE ESCAPE POD",
+    "A KEEPSAKE FROM ALL 11 PEOPLE"
 };
 
 static const uint8_t ACH_GLYPH[ACH_COUNT] = {
     2, 15, 24, 9,
     '$', 234, 4, 3,
     1, 19, 175, 21,
-    157, 156, 254, 30
+    157, 156, 254, 30,
+    14
 };
 
 static uint8_t ac_sel = 0;
@@ -49,8 +52,8 @@ static void achieve_draw_card(uint8_t i)
     uint8_t gx = (uint8_t)(i & 3u);
     uint8_t gy = (uint8_t)(i >> 2);
     uint8_t x = (uint8_t)(1 + gx * 10);
-    uint8_t y = (uint8_t)(4 + gy * 4);
-    bool has = (g_voy.ach_bits & (uint16_t)(1u << i)) != 0;
+    uint8_t y = (uint8_t)(4 + gy * 3);
+    bool has = ach_has(i);
     bool sel = (i == ac_sel);
     uint8_t bg = sel ? C_FRAME : C_PANEL;
     uint8_t fg = has ? col_fg[gx] : C_DIM;
@@ -67,7 +70,7 @@ static void achieve_draw_desc(void)
     for (uint8_t r = 22; r <= 26; r++)
         txt_fill(1, r, 38, C_PANEL);
 
-    bool has = (g_voy.ach_bits & (uint16_t)(1u << ac_sel)) != 0;
+    bool has = ach_has(ac_sel);
     txt_str(2, 22, ACH_NAMES[ac_sel], C_GOLD, C_PANEL);
     txt_str(15, 22, has ? T("[EARNED]") : T("[LOCKED]"), has ? C_GREEN : C_DIM, C_PANEL);
     txt_str(1, 24, ACH_DESC[ac_sel], C_WHITE, C_PANEL);
@@ -90,6 +93,12 @@ static void achieve_draw_desc(void)
         txt_str(2, 26, T("STORM ROCKS SHOT: "), C_GREY, C_PANEL);
         txt_num(20, 26, g_voy.storms, 2, C_CYAN, C_PANEL);
         txt_str(22, 26, T("/5"), C_GREY, C_PANEL);
+    } else if (ac_sel == ACH_KEEPSAKES) {
+        uint8_t n = 0;
+        for (uint16_t k = g_voy.keepsakes; k; k >>= 1) n += k & 1u;
+        txt_str(2, 26, T("KEEPSAKES: "), C_GREY, C_PANEL);
+        txt_num(13, 26, n, 2, C_CYAN, C_PANEL);
+        txt_str(15, 26, T("/11"), C_GREY, C_PANEL);
     } else if (ac_sel == ACH_PAIRS || ac_sel == ACH_SURVEY) {
         txt_str(2, 26, T("PAIRS (OUT OF 2): "), C_GREY, C_PANEL);
         for (uint8_t i = 0; i < NUM_SPECIES; i++) {
@@ -104,17 +113,13 @@ static void achieve_draw(void)
     txt_clear(C_TRANS);
     galaxy_draw_tabs(3);
 
-    uint8_t earned_cnt = 0;
-    for (uint8_t i = 0; i < ACH_COUNT; i++) {
-        if (g_voy.ach_bits & (uint16_t)(1u << i)) earned_cnt++;
-    }
     for (uint8_t i = 0; i < ACH_COUNT; i++)
         achieve_draw_card(i);
 
     txt_box(0, 21, 40, 7, C_CYAN, C_PANEL);
     txt_str(26, 21, T(" EARNED "), C_GREY, C_PANEL);
-    txt_num(34, 21, earned_cnt, 2, C_GREEN, C_PANEL);
-    txt_str(36, 21, T("/16"), C_GREY, C_PANEL);
+    txt_num(34, 21, ach_count(), 2, C_GREEN, C_PANEL);
+    txt_str(36, 21, T("/17"), C_GREY, C_PANEL);
     achieve_draw_desc();
     txt_center(29, T("D-PAD:SELECT   B:BACK   L1/R1:PAGES"), C_DIM, C_TRANS);
 }
@@ -131,10 +136,16 @@ __attribute__((noinline)) ach_action_t achieve_update(void)
     video_twinkle_stars(g_frame);
     uint8_t old = ac_sel;
 
-    if (in_pressed & IN_LEFT)  ac_sel = (uint8_t)((ac_sel & 12u) | ((ac_sel + 3u) & 3u));
-    if (in_pressed & IN_RIGHT) ac_sel = (uint8_t)((ac_sel & 12u) | ((ac_sel + 1u) & 3u));
-    if (in_pressed & IN_UP)    ac_sel = (uint8_t)((ac_sel + 12u) & 15u);
-    if (in_pressed & IN_DOWN)  ac_sel = (uint8_t)((ac_sel + 4u) & 15u);
+    /* Round the row or the column, over the last row's empty places */
+    if (in_pressed & IN_LEFT)
+        do ac_sel = (uint8_t)((ac_sel & ~3u) | ((ac_sel + 3u) & 3u)); while (ac_sel >= ACH_COUNT);
+    if (in_pressed & IN_RIGHT)
+        do ac_sel = (uint8_t)((ac_sel & ~3u) | ((ac_sel + 1u) & 3u)); while (ac_sel >= ACH_COUNT);
+    if (in_pressed & IN_UP)
+        do ac_sel = (ac_sel < 4) ? (uint8_t)(ac_sel + ((ACH_COUNT + 3) & ~3) - 4) : (uint8_t)(ac_sel - 4);
+        while (ac_sel >= ACH_COUNT);
+    if (in_pressed & IN_DOWN)
+        ac_sel = (ac_sel + 4 >= ACH_COUNT) ? (ac_sel & 3u) : (uint8_t)(ac_sel + 4);
 
     if (ac_sel != old) {
         sfx_play(SFX_BLIP, SFX_PRI_LOW);

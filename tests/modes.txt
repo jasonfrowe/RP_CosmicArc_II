@@ -49,6 +49,9 @@ expect voy.credits 0x1C 0x25 0 0
 shot "{out}/yard.png"
 tap e 10
 expect pt_tab 3
+shot "{out}/talk.png"
+tap e 10
+expect pt_tab 4
 tap z 10
 expect voy.bank 100 0 0 0
 shot "{out}/bank.png"

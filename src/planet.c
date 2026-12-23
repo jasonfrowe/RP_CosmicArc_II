@@ -488,12 +488,11 @@ __attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, ui
 
     /* Creatures: from the level's band of three kinds, up to the gliders. A SKITTER only on
      * the few planets that have them, and just one. */
-    static const uint8_t sp_base[5] = { 0, 1, 2, 2, 3 };
     bool blinker = (p_sector < GX_SECTORS && galaxy_has_blinker(p_sector));
     for (uint8_t i = 0; i < p_pop_init; i++) {
         creature_t *c = &creatures[i];
         c->active = 1;
-        c->species = (uint8_t)(sp_base[p_level - 1] + (rng_u8() % 3u));
+        c->species = (uint8_t)(level_kinds[p_level - 1] + (rng_u8() % 3u));
         if (c->species > 4) c->species = 4;
         if (i == 0 && blinker) c->species = 5;
         /* Place away from Ark */

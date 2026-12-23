@@ -17,10 +17,11 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 ## Test
 - `python3 tests/run.py` (a few seconds): before every commit to the game. All must pass. A new feature or a fixed bug
   gets a test: `tests/<name>.txt`, whose commands are explained at the top of run.py; saves are tested in
-  `tests/saves.py`, rules that need many tries in `tests/rules.py`. Look at the pictures too (`--out DIR`).
+  `tests/saves.py`, rules that need many tries in `tests/rules.py`, people and jobs in `tests/jobs.py`. Look at the pictures too (`--out DIR`).
 - `python3 tools/playtest.py SCRIPT.txt [--out DIR]` for one look.
 - The title remembers its cursor, and the map builds its menu on entry: after poking `voy.sector`, leave the map
   (to the achievements, say) and come back.
+- Chance follows the frame count, so runs that differ only a little may draw the same numbers: poke `rng_x` to try many.
 - `tests/voyages_1x.sav` was made by 1.0 itself. Never regenerate it with a newer build.
 
 ## Memory: overlays
@@ -29,7 +30,7 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
   galaxy generator; **M** map and achievements; **D** starport; **S** deep space and the escape pod; **P** planet.
   Only `set_mode()` in main.c loads one.
 - **An overlay may use itself and the resident code, never another overlay.** What two modes need is resident: `galaxy.c`,
-  `save.c`, `video.c`, `main.c`'s `voy_*` and `ach_*`. Entry points are `__attribute__((noinline))` and listed in
+  `people.c`, `save.c`, `video.c`, `main.c`'s `voy_*` and `ach_*`. Entry points are `__attribute__((noinline))` and listed in
   `ovlcheck.py`, which stops the build on any other use.
 - **Equal constant tables get merged, even across overlays**, and the one copy left may be in the wrong one.
   `ovlcheck.py` catches it; the fix is one resident table that both use (`gdx`, `gdy`).
@@ -43,6 +44,12 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 - Music has all nine channels of the OPL2 (the tracks use 0-5). `sfx_play(id, priority)`: effects are on the PSG, in four
   lanes (`gen/sfx_ids.h`), and the big moments are samples on the PCM device, one at a time. As in MegaGammaForce.
 - `music/pcm/*.wav` may be edited or replaced by the user: `gen_sfx.py` keeps those there unless given `--pcm`.
+
+## People and jobs (section C; the 7800's `docs/QUESTS.md`)
+- `people.c` (resident) has standing, favours (`trusts(WHO_...)`) and what ends a job; `talk.c` (overlay D) the TALK tab and
+  offers. **A port's person is `person_at(sector)`**, by order of sector, not `galaxy_port_index()`.
+- `story/people.txt` and `images/faces/` make `ROM:people.bin` and `people_gen.h` as the game is built (`tools/people.py`).
+- An offer comes from the seed, the person and the stardate, never from `rng_u8()`: a reload mustn't give another.
 
 ## Saves (`src/save.h`)
 - Three slots, `SAVE:ca2_s<N>.dat`: a header (mark, version, size, checksum), then `voyage_t`. Written as `.new`, then

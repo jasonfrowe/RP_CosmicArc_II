@@ -15,7 +15,8 @@ A test is tests/<name>.txt, an emulator script with a few commands more:
 
 "save FILE" at the top starts it with a copy of that save file. {out} is the folder for
 screenshots. Each run has a save file of its own. The tests of saves themselves, which edit
-the save file between runs, are in saves.py, and rules that need many tries in rules.py.
+the save file between runs, are in saves.py, rules that need many tries in rules.py, and the people and
+their jobs in jobs.py.
 """
 
 import argparse
@@ -128,6 +129,7 @@ def script_test(path):
 
 
 def main():
+    import jobs
     import rules
     import saves
     ap = argparse.ArgumentParser(description="Run the tests.")
@@ -137,7 +139,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
-    tests = {p.stem: script_test(p) for p in sorted(HERE.glob("*.txt"))} | saves.TESTS | rules.TESTS
+    tests = {p.stem: script_test(p) for p in sorted(HERE.glob("*.txt"))} | saves.TESTS | rules.TESTS | jobs.TESTS
     if args.list:
         print("\n".join(tests))
         return

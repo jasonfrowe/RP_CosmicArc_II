@@ -6,6 +6,7 @@
 #include "math_fixed.h"
 #include "music.h"
 #include "overlay.h"
+#include "people.h"
 #include "save.h"
 #include "sfx.h"
 #include "title.h"
@@ -24,6 +25,7 @@ static void voy_new(uint32_t seed)
     g_voy.stardate = 1;
     g_voy.credits = CREDITS_START;
     g_voy.energy = EN_BASE;
+    memset(g_voy.stand, STAND_NEW, PEOPLE);
     g_pending_ach = 0xFFu;
 }
 

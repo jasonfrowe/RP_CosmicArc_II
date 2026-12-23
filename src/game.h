@@ -33,6 +33,7 @@ typedef enum {
 #define PL_POP_MAX    4
 #define NUM_SPECIES   6
 #define NUM_WORLDS    6
+#define PEOPLE        11 /* one a port */
 
 #define GT_EMPTY      0
 #define GT_PORT       1
@@ -63,7 +64,7 @@ typedef enum {
 #define GX_GEN_2      2 /* 2.0's: the 7800's rules for ports, planets and nebulae */
 #define GX_GEN_NEW    GX_GEN_2 /* what a new voyage gets */
 
-/* Achievement bit indices (16 total) */
+/* Achievements */
 #define ACH_PAIRS     0
 #define ACH_SURVEY    1
 #define ACH_ACE       2
@@ -80,12 +81,25 @@ typedef enum {
 #define ACH_BANKER    13
 #define ACH_LOADED    14
 #define ACH_LIFEBOAT  15
-#define ACH_COUNT     16
+#define ACH_KEEPSAKES 16 /* from here on in ach_more */
+#define ACH_COUNT     17
 
 /* ------------------------------------------------------------------ */
 /* Persistent Voyage State (saved to SAVE:ca2_s<N>.dat: see save.h)   */
 /* New fields go at the end, or old voyages load wrong.               */
 /* ------------------------------------------------------------------ */
+
+/* A job for one of the people at the starports (people.h) */
+typedef struct {
+    uint8_t  st;      /* JOB_*; 0 for none */
+    uint8_t  who;     /* whose. This and pay stay after it, for the news */
+    uint16_t due;     /* the last stardate for it */
+    uint8_t  time;    /* stardates given */
+    uint16_t pay;
+    uint8_t  dst;     /* the sector it ends in */
+    uint8_t  size;    /* a parcel's holds */
+    uint8_t  want[5]; /* creatures, by kind */
+} job_t;
 
 typedef struct {
     uint32_t magic;       /* 1.0's mark, 'CA2S'. Unused: save.c has its own header */
@@ -116,6 +130,17 @@ typedef struct {
     uint8_t  tick_planet; /* Jump counter for planet repop */
     /* 1.0's voyages end here */
     uint8_t  galaxy_gen;  /* GX_GEN_*: which generator made the galaxy */
+    /* Version 3 */
+    uint8_t  stand[PEOPLE];   /* standing with each person, 0-30 */
+    job_t    job;         /* the one in hand */
+    uint16_t shut_era;    /* the era (ten stardates) that shut is of */
+    uint16_t shut;        /* who has no more work in it: a bit each */
+    uint8_t  ask[6];      /* the kinds each person who wants creatures last asked for */
+    uint16_t ask_day;     /* the stardate of the last such offer, */
+    uint8_t  ask_prev;    /*   and what that person had asked for before it */
+    uint16_t thief_era;   /* of Lady Zill's last theft */
+    uint16_t keepsakes;   /* a bit for each person's */
+    uint8_t  ach_more;    /* achievements from the 17th on */
 } voyage_t;
 
 /* Rebuilt from voyage.seed on New Game / Continue */
@@ -143,6 +168,8 @@ uint8_t  voy_holds_max(void);
 uint8_t  voy_holds_used(void);
 bool     voy_has_hold_room(void);
 void     ach_set(uint8_t id);
+bool     ach_has(uint8_t id);
+uint8_t  ach_count(void);
 void     ach_check_all(void);
 
 extern const char *const WORLD_NAMES[NUM_WORLDS];

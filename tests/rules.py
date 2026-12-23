@@ -137,10 +137,10 @@ def creatures(rom, out):
         b, d = play(QUICK.format(wait=wait) + "poke pulse_tm 0xFF 0x7F\npoke g_arena+141 0\npoke g_arena+154 0\n"
                     "poke g_arena+167 0\npoke g_arena+192 0\npoke g_arena+198 0\n"
                     f"poke shu_wx 0x90 0\npoke shu_y {y} 0\npoke shu_st 2\n"
-                    f"poke {c} 1 0 0 1 0 0 0 0 0x90 0\npress z\nrun 3\ndump {c} 1\nrelease z\n",
+                    f"poke {c} 1 0 0 1 0 0 0 0 0x90 0\npoke rng_x {wait * 37 & 255} {wait * 11 & 255} {wait} 1\npress z\nrun 3\ndump {c} 1\nrelease z\n",
                     rom, out, out / f"c{y}_{wait}.sav", seed=wait)
         return y, b, d
-    jobs = [(y, w) for y in (150, 172) for w in range(100, 116)]
+    jobs = [(150, w) for w in range(100, 116)] + [(172, w) for w in range(100, 140)]
     with ThreadPoolExecutor(4) as pool:
         for y, b, d in pool.map(one, jobs):
             bad += b
@@ -148,8 +148,8 @@ def creatures(rom, out):
                 taken.setdefault(y, []).append(d[1][0] == 2)
     if not bad and not all(taken[150]):
         bad.append("one dodged the beam high up")
-    if not bad and not 1 <= sum(taken[172]) <= 12:
-        bad.append(f"at the bottom, {sum(taken[172])} of 16 taken in 3 frames")
+    if not bad and not 1 <= sum(taken[172]) <= 30:
+        bad.append(f"at the bottom, {sum(taken[172])} of 40 taken in 3 frames")
     return bad
 
 

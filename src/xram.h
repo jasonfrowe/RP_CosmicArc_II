@@ -199,6 +199,11 @@ typedef struct {
     uint16_t c[16];
 } palette_t;
 
+/* A portrait: one sprite */
+#define FACE_W 56
+#define FACE_H 64
+#define FACE_BYTES (FACE_W * FACE_H / 2)
+
 /* ------------------------------------------------------------------ */
 /* Full XRAM Layout                                                   */
 /* ------------------------------------------------------------------ */
@@ -255,6 +260,10 @@ typedef struct {
     uint8_t tiles_space[TILES_SPACE_TOTAL_BYTES];
     uint8_t tiles_planet[TILES_PLANET_TOTAL_BYTES];
     uint8_t tiles_hud[TILES_HUD_TOTAL_BYTES];
+
+    /* The person at this starport, from ROM:people.bin (talk.c): in this order */
+    palette_t face_pal;
+    uint8_t face[FACE_BYTES];
 
     /* Tilemaps (filled dynamically in XRAM) */
     uint8_t map_space[SPACE_MAP_ROWS][SPACE_MAP_COLS];
@@ -316,6 +325,8 @@ _Static_assert((XRAM_OPL & 0xFF) == 0, "OPL2 must be on a page boundary");
 #define XRAM_MAP_HUD_BOT    offsetof(xram_layout_t, map_hud_bot)
 #define XRAM_SFX_DATA       offsetof(xram_layout_t, sfx_data)
 #define XRAM_PCM            offsetof(xram_layout_t, pcm)
+#define XRAM_FACE_PAL       offsetof(xram_layout_t, face_pal)
+#define XRAM_FACE           offsetof(xram_layout_t, face)
 
 #define PAL_ADDR(p) (uint16_t)(XRAM_PALETTES + (uint16_t)(p) * sizeof(palette_t))
 

@@ -5,6 +5,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "game.h"
+#include "people.h"
 #include "save.h"
 
 #pragma clang section text=".ovlT.text" rodata=".ovlT.rodata"
@@ -51,6 +52,8 @@ static void upgrade(void)
 {
     if (file_version < 2)
         g_voy.galaxy_gen = GX_GEN_1X;
+    if (file_version < 3)
+        memset(g_voy.stand, STAND_NEW, PEOPLE);
 }
 
 static save_status_t read_slot(uint8_t slot)
@@ -96,6 +99,5 @@ void save_probe(uint8_t slot, save_info_t *info)
     info->sector = g_voy.sector;
     info->stardate = g_voy.stardate;
     info->credits = g_voy.credits;
-    for (uint16_t v = g_voy.ach_bits; v; v >>= 1)
-        info->ach_count += (uint8_t)(v & 1u);
+    info->ach_count = ach_count();
 }

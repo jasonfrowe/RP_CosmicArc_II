@@ -85,26 +85,27 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
 
 ## C. People and jobs (7800: `docs/QUESTS.md`, `story/people.txt`)
 
-- [ ] C1. **A TALK tab** at every port: portrait, name, title, standing, and words that
+- [x] C1. **A TALK tab** at every port: portrait, name, title, standing, and words that
   change with standing. The 11 people go **in order of sector**: `port_sec[]` isn't
   sorted, so use a port's rank, not its index. The 7800 also spreads the rim's ports out
   (one each in 16-23, 24-31, 32-40, 41-48, 49-56, 57-64).
-- [ ] C2. **Standing**, 0-30 each, from 8: POOR 0-3, STRANGER 4-13, TRUSTED 14-23,
+- [x] C2. **Standing**, 0-30 each, from 8: POOR 0-3, STRANGER 4-13, TRUSTED 14-23,
   FRIEND 24-30. Only jobs move it.
-- [ ] C3. **Jobs, one at a time**: specimens or a parcel (2-4 holds), with a last day.
+- [x] C3. **Jobs, one at a time**: specimens or a parcel (2-4 holds), with a last day.
   +2 done, +3 hard, +1 for a parcel's receiver, -1 or -2 with the opposite number, -2
   given up or the Ark lost, -4 late. Evil people pay half as much again.
-- [ ] C4. **Offers change with every visit.** The port saves all the time, so save the
-  offer as well, or reloading becomes a way to choose one.
-- [ ] C5. **Where a job shows:** a line in the sector view (red for the last two days), a
+- [x] C4. **Offers change with every visit.** The port saves all the time, so save the
+  offer as well, or reloading becomes a way to choose one. *(As on the 7800, it's worked out
+  from the galaxy's seed, the person and the stardate, so a reload gives the same one.)*
+- [x] C5. **Where a job shows:** a line in the sector view (red for the last two days), a
   blinking `!` on the star chart, `JOB` on the BIO tab, and what the creatures look like
   on TALK. A parcel counts in `voy_holds_used`.
-- [ ] C6. **Amends:** a POOR person asks one free job, which puts them back to STRANGER.
-- [ ] C7. **Lady Zill** steals about one visit in five as you leave. While she's POOR,
+- [x] C6. **Amends:** a POOR person asks one free job, which puts them back to STRANGER.
+- [x] C7. **Lady Zill** steals about one visit in five as you leave. While she's POOR,
   encounters are 30 points likelier.
-- [ ] C8. **Eleven favours** from people who trust you, each touching a different rule
+- [x] C8. **Eleven favours** from people who trust you, each touching a different rule
   (repairs, bounties, encounters, pirates' pay, the chart...). QUESTS.md section 3.
-- [ ] C9. **Keepsakes** from FRIENDS, three with a hull upgrade, and **KEEPSAKES**, the 17th
+- [x] C9. **Keepsakes** from FRIENDS, three with a hull upgrade, and **KEEPSAKES**, the 17th
   achievement.
 
 ## D. The story (7800: `docs/STORY.md`, `story/story.txt`)

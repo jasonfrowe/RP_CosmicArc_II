@@ -10,6 +10,7 @@
 #include "music.h"
 #include "planet.h"
 #include "overlay.h"
+#include "people.h"
 #include "port.h"
 #include "save.h"
 #include "sfx.h"
@@ -59,6 +60,8 @@ uint8_t voy_holds_used(void)
     uint16_t u = (uint16_t)g_voy.ore + g_voy.org + g_voy.eqp;
     for (uint8_t i = 0; i < NUM_SPECIES; i++)
         u += g_voy.stasis[i];
+    if (job_kind() == JOB_PARCEL)
+        u += g_voy.job.size;
     return (u > 255u) ? 255u : (uint8_t)u;
 }
 
@@ -67,12 +70,24 @@ bool voy_has_hold_room(void)
     return voy_holds_used() < voy_holds_max();
 }
 
+bool ach_has(uint8_t id)
+{
+    return (id < 16) ? (g_voy.ach_bits >> id) & 1u : (g_voy.ach_more >> (id - 16)) & 1u;
+}
+
+uint8_t ach_count(void)
+{
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < ACH_COUNT; i++)
+        n += ach_has(i);
+    return n;
+}
+
 void ach_set(uint8_t id)
 {
-    if (id >= ACH_COUNT) return;
-    uint16_t bit = (uint16_t)(1u << id);
-    if (!(g_voy.ach_bits & bit)) {
-        g_voy.ach_bits |= bit;
+    if (!ach_has(id)) {
+        if (id < 16) g_voy.ach_bits |= (uint16_t)(1u << id);
+        else g_voy.ach_more |= (uint8_t)(1u << (id - 16));
         g_pending_ach = id;
         sfx_play(SFX_FANFARE, SFX_PRI_TOP);
     }
@@ -100,6 +115,7 @@ void ach_check_all(void)
     if (g_voy.sold_goods >= 50) ach_set(ACH_MERCHANT);
     if (g_voy.bank >= 5000u) ach_set(ACH_BANKER);
     if (voy_holds_used() >= 20) ach_set(ACH_LOADED);
+    if (g_voy.keepsakes == (1u << PEOPLE) - 1u) ach_set(ACH_KEEPSAKES);
 }
 
 /* ------------------------------------------------------------------ */
@@ -119,6 +135,7 @@ static void set_mode(game_mode_t mode)
 static void enter_title(void)
 {
     quick_run = false;
+    map_say = SAY_NOTHING;
     set_mode(GM_TITLE);
     title_enter();
 }
@@ -213,7 +230,8 @@ int main(void)
 
         case GM_PORT:
             if (port_update()) {
-                if (galaxy_roll_encounter(g_voy.sector)) {
+                /* Juno Kesh's favour: nobody waits outside a port */
+                if (!trusts(WHO_KESH) && galaxy_roll_encounter(g_voy.sector)) {
                     space_from_warp = false;
                     enter_space(map_enc_wave, false);
                 } else {

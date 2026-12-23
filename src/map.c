@@ -5,6 +5,7 @@
 #include "input.h"
 #include "music.h"
 #include "overlay.h"
+#include "people.h"
 #include "save.h"
 #include "sfx.h"
 #include "video.h"
@@ -31,6 +32,10 @@ static bool mv_confirm_exit = false;
 static void galaxy_step_turn(void)
 {
     g_voy.stardate++;
+    if (g_voy.job.st && !(g_voy.job.st & JOB_FREE) && g_voy.stardate > g_voy.job.due) {
+        job_fail(-4);
+        map_say = SAY_LATE;
+    }
     /* Port stock steps back toward normal every jump */
     for (uint8_t p = 0; p < PT_NPORTS; p++) {
         uint8_t cls = sec_sub(g_gx.port_sec[p]);
@@ -59,6 +64,22 @@ static void galaxy_step_turn(void)
 /* ------------------------------------------------------------------ */
 /* UI Drawing: Sector View, Star Chart, Close-Up Circuit Chart        */
 /* ------------------------------------------------------------------ */
+
+static uint8_t skitter_sec; /* Wren Adair's favour: a world with them, or 0xFF */
+
+static void find_skitters(void)
+{
+    skitter_sec = 0xFFu;
+    if (trusts(WHO_ADAIR))
+        for (uint8_t s = GX_SECTORS; s--;)
+            if (galaxy_has_blinker(s)) skitter_sec = s;
+}
+
+/* Does the player know what's there? By going, or by a favour (Hollis Vane's is the ports). */
+static bool is_known(uint8_t s)
+{
+    return (g_voy.visited[s] & 1u) || s == skitter_sec || (sec_type(s) == GT_PORT && trusts(WHO_VANE));
+}
 
 static void build_sector_items(void)
 {
@@ -125,7 +146,7 @@ static void draw_sector_item(uint8_t i)
         txt_str(9, row, dir_lbl[d], C_GOLD, bg);
         txt_str(12, row, oneway ? T("-> SEC ") : T("-- SEC "), oneway ? C_RED : C_DIM, bg);
         txt_num(19, row, (uint32_t)(it + 1), 2, C_WHITE, bg);
-        if (g_voy.visited[it] & 1u) {
+        if (is_known(it)) {
             uint8_t nt = sec_type(it);
             if (nt == GT_PORT) {
                 char cls[4];
@@ -157,6 +178,61 @@ void galaxy_draw_tabs(uint8_t active)
     for (uint8_t i = 0; i < 4; i++) {
         bool act = (i == active);
         txt_str(tx[i], 1, tabs[i], act ? C_GOLD : C_GREY, act ? C_FRAME : C_PANEL);
+    }
+}
+
+/* Row 22: what has just happened, or the job in hand */
+static uint8_t say_at;
+
+static void say(const char *s, uint8_t fg)
+{
+    txt_str(say_at, 22, s, fg, C_TRANS);
+    while (*s++) say_at++;
+}
+
+static void say_num(uint16_t v, uint8_t width, uint8_t fg)
+{
+    txt_num(say_at, 22, v, width, fg, C_TRANS);
+    say_at += width;
+}
+
+static void draw_job_line(void)
+{
+    const job_t *j = &g_voy.job;
+    say_at = 1;
+    if (map_say == SAY_THIEF) {
+        if (thief_kind < NUM_SPECIES) {
+            say(T("ONE "), C_GOLD);
+            say(SPECIES_NAMES[thief_kind], C_GOLD);
+        } else {
+            say(T("$"), C_GOLD);
+            say_num(thief_credits, 3, C_GOLD);
+        }
+        say(T(" LIGHTER. LADY ZILL WAVES."), C_GOLD);
+    } else if (map_say) {
+        say(map_say == SAY_LATE ? T("JOB LATE.") : T("JOB LOST."), C_RED);
+        say(T(" STANDING DOWN: "), C_GOLD);
+        say(PERSON_NAMES[j->who], C_GOLD);
+    } else if (j->st) {
+        say(T("JOB: "), C_CYAN);
+        if (job_kind() == JOB_PARCEL) {
+            say(T("PARCEL TO SEC "), C_WHITE);
+            say_num(j->dst + 1u, 2, C_WHITE);
+        } else {
+            uint8_t of, have = job_count(&of);
+            say(PERSON_NAMES[j->who], C_WHITE);
+            say(T(" "), C_WHITE);
+            say_num(have, 1, C_WHITE);
+            say(T("/"), C_WHITE);
+            say_num(of, 1, C_WHITE);
+        }
+        if (j->st & JOB_FREE) {
+            say(T("  AMENDS"), C_CYAN);
+        } else {
+            uint8_t ink = (j->due - g_voy.stardate <= 2u) ? C_RED : C_CYAN;
+            say(T("  BY "), ink);
+            say_num(j->due, 4, ink);
+        }
     }
 }
 
@@ -221,6 +297,7 @@ static void draw_sector_view(void)
 
     for (uint8_t i = 0; i < mv_nitems; i++)
         draw_sector_item(i);
+    draw_job_line();
 
     /* Status Footer */
     txt_box(0, 23, 40, 5, C_CYAN, C_PANEL);
@@ -290,7 +367,7 @@ static void draw_chart_inspect(void)
     for (uint8_t r = 22; r <= 25; r++)
         txt_fill(1, r, 38, C_PANEL);
     int8_t hs = sector_at_cell(chart_cx, chart_cy);
-    if (hs >= 0 && (g_voy.visited[hs] & 3u)) {
+    if (hs >= 0 && ((g_voy.visited[hs] & 2u) || is_known((uint8_t)hs))) {
         txt_str(2, 22, T("SECTOR "), C_GREY, C_PANEL);
         txt_num(9, 22, (uint32_t)(hs + 1), 2, C_WHITE, C_PANEL);
         txt_str(13, 22, tier_lbl[sec_tier((uint8_t)hs)], tier_col[sec_tier((uint8_t)hs)], C_PANEL);
@@ -299,7 +376,9 @@ static void draw_chart_inspect(void)
         } else if (is_reachable_neighbor((uint8_t)hs)) {
             txt_str(30, 22, T("[A] WARP"), C_GREEN, C_FRAME);
         }
-        if (g_voy.visited[hs] & 1u) {
+        if ((uint8_t)hs == skitter_sec)
+            txt_str(29, 24, T("SKITTERS"), C_RED, C_PANEL);
+        if (is_known((uint8_t)hs)) {
             uint8_t t = sec_type((uint8_t)hs);
             if (t == GT_PORT) {
                 char cls[4]; fmt_port_class(cls, sec_sub((uint8_t)hs));
@@ -321,6 +400,18 @@ static void draw_chart_inspect(void)
         }
     } else {
         txt_str(2, 23, T("UNCHARTED VOID"), C_DIM, C_PANEL);
+    }
+}
+
+/* In turn: a ! where the job ends, and a * on the world with SKITTERs */
+static void draw_chart_marks(void)
+{
+    bool star = g_frame & 16u;
+    for (uint8_t i = 0; i < 2; i++) {
+        uint8_t s = i ? skitter_sec : (g_voy.job.st ? g_voy.job.dst : 0xFFu);
+        if (s < GX_SECTORS && !(i && g_voy.job.st && s == g_voy.job.dst && !star))
+            txt_put((uint8_t)(8 + (g_gx.cell[s] & 0x0Fu) * 2), (uint8_t)(4 + (g_gx.cell[s] >> 4) * 2),
+                    star == i ? (i ? '*' : '!') : ' ', i ? C_RED : C_GOLD, C_TRANS);
     }
 }
 
@@ -359,7 +450,7 @@ static void draw_star_chart(void)
 
     /* Draw 4bpp graphical sector nodes on top of hyperlanes */
     for (uint8_t s = 0; s < GX_SECTORS; s++) {
-        if (!(g_voy.visited[s] & 3u)) continue;
+        if (!(g_voy.visited[s] & 2u) && !is_known(s)) continue;
         uint8_t cx = g_gx.cell[s] & 0x0Fu;
         uint8_t cy = g_gx.cell[s] >> 4;
         uint8_t sx = (uint8_t)(8 + cx * 2);
@@ -368,7 +459,7 @@ static void draw_star_chart(void)
         uint8_t tile;
         if (s == g_voy.sector) {
             tile = HT_CH_ARK;
-        } else if (g_voy.visited[s] & 1u) {
+        } else if (is_known(s)) {
             uint8_t t = sec_type(s);
             tile = (t == GT_PORT) ? HT_CH_PORT :
                    (t == GT_PLANET ? HT_CH_PLANET :
@@ -382,6 +473,7 @@ static void draw_star_chart(void)
     draw_chart_cursor(chart_cx, chart_cy, true);
     txt_box(0, 21, 40, 6, C_CYAN, C_PANEL);
     draw_chart_inspect();
+    draw_chart_marks();
 
     txt_center(27, T("RED LANE: ONE WAY ONLY"), C_RED, C_TRANS);
     txt_center(28, T("GOLD:ARK  CYAN:PORT  GRN:PLANET  MAG:NEB"), C_GREY, C_TRANS);
@@ -431,12 +523,12 @@ static void draw_closeup_chart(void)
     for (uint8_t ry = 0; ry < 5; ry++) {
         for (uint8_t rx = 0; rx < 5; rx++) {
             int8_t s = sector_at_cell((uint8_t)(ox + rx), (uint8_t)(oy + ry));
-            if (s < 0 || !(g_voy.visited[s] & 3u)) continue;
+            if (s < 0 || !((g_voy.visited[s] & 2u) || is_known((uint8_t)s))) continue;
 
             uint8_t sx = (uint8_t)(1 + rx * 8);
             uint8_t sy = (uint8_t)(4 + ry * 5);
             bool is_ark = ((uint8_t)s == g_voy.sector);
-            bool vis = (g_voy.visited[s] & 1u) != 0;
+            bool vis = is_known((uint8_t)s);
 
             uint8_t bfg = is_ark ? C_GOLD : (vis ? C_CYAN : C_DIM);
             uint8_t bbg = is_ark ? C_FRAME : C_PANEL;
@@ -491,6 +583,7 @@ __attribute__((noinline)) void map_enter_tab(uint8_t tab)
     mv_mode = tab;
     mv_confirm_exit = false;
     galaxy_visit(g_voy.sector);
+    find_skitters();
     chart_cx = g_gx.cell[g_voy.sector] & 0x0Fu;
     chart_cy = g_gx.cell[g_voy.sector] >> 4;
     build_sector_items();
@@ -544,10 +637,12 @@ __attribute__((noinline)) map_action_t map_update(void)
         } else if (in_pressed & IN_R1) {
             mv_mode = MV_CHART;
             g_pending_ach = 0xFFu;
+            map_say = SAY_NOTHING;
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
             draw_star_chart();
         } else if (in_pressed & IN_L1) {
             g_pending_ach = 0xFFu;
+            map_say = SAY_NOTHING;
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
             return MAP_GO_ACHIEVE;
         } else if (in_pressed & (IN_B | IN_START)) {
@@ -556,6 +651,7 @@ __attribute__((noinline)) map_action_t map_update(void)
             draw_sector_footer();
         } else if (in_pressed & IN_A) {
             g_pending_ach = 0xFFu;
+            map_say = SAY_NOTHING;
             uint8_t it = mv_items[mv_sel];
             if (it == 0x81) {
                 sfx_play(SFX_DOCK, SFX_PRI_EVENT);
@@ -573,6 +669,7 @@ __attribute__((noinline)) map_action_t map_update(void)
             }
         }
     } else if (mv_mode == MV_CHART) {
+        if (!(g_frame & 15u)) draw_chart_marks();
         uint8_t ox = chart_cx, oy = chart_cy;
         if ((in_pressed & IN_LEFT) && chart_cx > 0) chart_cx--;
         if ((in_pressed & IN_RIGHT) && chart_cx < GX_GRID_W - 1) chart_cx++;

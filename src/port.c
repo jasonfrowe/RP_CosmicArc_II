@@ -4,14 +4,18 @@
 #include "input.h"
 #include "music.h"
 #include "overlay.h"
+#include "people.h"
 #include "port.h"
 #include "save.h"
 #include "sfx.h"
+#include "talk.h"
 #include "video.h"
 
 #pragma clang section text=".ovlD.text" rodata=".ovlD.rodata"
 
-static uint8_t pt_tab = 0;   /* 0=Commodities, 1=Bio-Bounty, 2=Shipyard, 3=Bank */
+enum { TAB_TRADE, TAB_BIO, TAB_YARD, TAB_TALK, TAB_BANK /* safe space only */ };
+static uint8_t pt_tab = 0;
+static uint8_t pt_who; /* whose port it is */
 static uint8_t pt_ntabs = 3;
 static uint8_t pt_sel = 0;
 static uint8_t pt_pidx = 0;
@@ -50,8 +54,19 @@ static uint16_t bio_bounty(uint8_t sp)
 {
     uint16_t base = (uint16_t)(((30u + 8u * sp) * (2u + pt_tier)) / 2u);
     uint8_t glut = g_voy.port_glut[pt_pidx];
+    bool favour = trusts(pt_who);
     if (glut > 4) glut = 4;
-    return (uint16_t)(base - (base * glut) / 8u);
+    if (favour && pt_who == WHO_DUVAL) glut = 0; /* they never fall here */
+    base -= (base * glut) / 8u;
+    if (favour && pt_who == WHO_ZILL) base += base / 4u;
+    return base;
+}
+
+/* Of a point of energy. Tender Six's favour: half, there */
+static uint8_t repair_price(void)
+{
+    uint8_t p = EN_PRICE[pt_tier];
+    return (pt_who == WHO_SIX && trusts(WHO_SIX)) ? p / 2u : p;
 }
 
 static uint8_t tab_lines(void)
@@ -59,7 +74,25 @@ static uint8_t tab_lines(void)
     if (pt_tab == 0) return 4; /* 3 commodities + Leave */
     if (pt_tab == 1) return 7; /* 6 species + Leave */
     if (pt_tab == 2) return 4; /* Energy, Hull, Holds + Leave */
+    if (pt_tab == TAB_TALK) return (uint8_t)(talk_lines() + 1);
     return 5;                  /* Dep 100, Dep All, Wdr 100, Wdr All + Leave */
+}
+
+static void turn_to(uint8_t tab)
+{
+    pt_tab = tab;
+    pt_sel = 0;
+    pt_msg = NULL;
+    sfx_play(SFX_BLIP, SFX_PRI_LOW);
+    if (tab == TAB_TALK) talk_open();
+}
+
+static bool leave(void)
+{
+    talk_thief();
+    save_write(g_save_slot);
+    sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
+    return true;
 }
 
 static void set_msg(const char *m)
@@ -74,13 +107,16 @@ static void port_draw_row(uint8_t idx)
     uint8_t bg = sel ? C_FRAME : C_PANEL;
 
     if (idx == lidx) {
-        txt_fill(1, 19, 38, bg);
-        txt_str(1, 19, sel ? T(">") : T(" "), C_GOLD, bg);
-        txt_str(2, 19, T("LEAVE STARPORT"), C_ORANGE, bg);
+        uint8_t r = (pt_tab == TAB_TALK) ? 21 : 19;
+        txt_fill(1, r, 38, bg);
+        txt_str(1, r, sel ? T(">") : T(" "), C_GOLD, bg);
+        txt_str(2, r, T("LEAVE STARPORT"), C_ORANGE, bg);
         return;
     }
 
-    if (pt_tab == 0) {
+    if (pt_tab == TAB_TALK) {
+        talk_draw_row(idx, sel);
+    } else if (pt_tab == 0) {
         uint8_t c = idx;
         uint8_t r = (uint8_t)(8 + c * 2);
         bool sells = (pt_cls & (1u << c)) != 0;
@@ -106,11 +142,15 @@ static void port_draw_row(uint8_t idx)
         txt_str(21, r, T("/2"), C_DIM, bg);
         txt_str(26, r, T("$"), C_GOLD, bg);
         txt_num(27, r, bio_bounty(i), 3, C_WHITE, bg);
+        if (job_kind() == JOB_SPEC && i < sizeof(g_voy.job.want) && g_voy.job.want[i]) {
+            txt_str(32, r, T("JOB"), C_ORANGE, bg); /* don't sell these */
+            txt_num(36, r, g_voy.job.want[i], 1, C_ORANGE, bg);
+        }
     } else if (pt_tab == 2) {
         uint8_t i = idx;
         uint8_t r = (uint8_t)(8 + i * 2);
         uint8_t need = (uint8_t)(voy_hull_max() - g_voy.energy);
-        uint16_t ecost = (uint16_t)need * EN_PRICE[pt_tier];
+        uint16_t ecost = (uint16_t)need * repair_price();
         txt_fill(1, r, 38, bg);
         txt_str(1, r, sel ? T(">") : T(" "), C_GOLD, bg);
         if (i == 0) {
@@ -149,6 +189,7 @@ static uint8_t rumour_sector(void)
 
 static void port_draw(void)
 {
+    spr_hide_all();
     txt_clear(C_TRANS);
     txt_box(0, 0, 40, 4, C_CYAN, C_PANEL);
     txt_str(2, 1, T("STARPORT - SECTOR "), C_GOLD, C_PANEL);
@@ -157,8 +198,8 @@ static void port_draw(void)
     txt_num(29, 1, g_voy.credits, 6, C_WHITE, C_PANEL);
 
     /* Tabs */
-    static const char tnames[4][6] = { "TRADE", "BIO", "YARD", "BANK" };
-    static const uint8_t tx[4] = { 6, 13, 19, 26 };
+    static const char tnames[5][6] = { "TRADE", "BIO", "YARD", "TALK", "BANK" };
+    static const uint8_t tx[5] = { 6, 13, 18, 24, 30 };
     txt_str(1, 2, T("[L1]"), C_CYAN, C_PANEL);
     txt_str(35, 2, T("[R1]"), C_CYAN, C_PANEL);
     for (uint8_t i = 0; i < pt_ntabs; i++) {
@@ -166,7 +207,11 @@ static void port_draw(void)
         txt_str(tx[i], 2, tnames[i], act ? C_GOLD : C_GREY, act ? C_FRAME : C_PANEL);
     }
 
-    txt_box(0, 5, 40, 16, C_FRAME, C_PANEL);
+    /* TALK needs a taller box */
+    bool talk = (pt_tab == TAB_TALK);
+    uint8_t foot = talk ? 23 : 22;
+    if (talk) txt_box(0, 4, 40, 19, C_FRAME, C_PANEL);
+    else txt_box(0, 5, 40, 16, C_FRAME, C_PANEL);
 
     if (pt_tab == 0) {
         txt_str(2, 6, T("GOOD       ACT  PRICE  STK  YOURS"), C_CYAN, C_PANEL);
@@ -188,6 +233,8 @@ static void port_draw(void)
         txt_num(26, 16, voy_holds_used(), 2, C_CYAN, C_PANEL);
         txt_put(28, 16, '/', C_DIM, C_PANEL);
         txt_num(29, 16, voy_holds_max(), 2, C_WHITE, C_PANEL);
+    } else if (talk) {
+        talk_draw();
     } else {
         txt_str(2, 6, T("SAFE SPACE BANK (KEPT IF ARK LOST)"), C_GOLD, C_PANEL);
         txt_str(2, 8, T("SAVINGS BALANCE: $"), C_GREY, C_PANEL);
@@ -199,13 +246,13 @@ static void port_draw(void)
         port_draw_row(i);
 
     /* Status / Message box */
-    txt_box(0, 22, 40, 5, C_CYAN, C_PANEL);
+    txt_box(0, foot, 40, 5, C_CYAN, C_PANEL);
     if (pt_msg)
-        txt_str(2, 24, pt_msg, C_GOLD, C_PANEL);
+        txt_str(2, foot + 2, pt_msg, C_GOLD, C_PANEL);
     else
-        txt_str(2, 24, save_failed ? T("WELCOME") : T("GAME AUTO-SAVED ON DOCKING"), C_GREEN, C_PANEL);
+        txt_str(2, foot + 2, save_failed ? T("WELCOME") : T("GAME AUTO-SAVED ON DOCKING"), C_GREEN, C_PANEL);
     if (save_failed)
-        txt_str(2, 25, T("GAME NOT SAVED! CHECK THE DRIVE"), C_RED, C_PANEL);
+        txt_str(2, foot + 3, T("GAME NOT SAVED! CHECK THE DRIVE"), C_RED, C_PANEL);
 
     if (pt_tab == 1)
         txt_center(29, T("A:SELL  X:KEEP  B:UNDOCK  L1/R1:TABS"), C_DIM, C_TRANS);
@@ -219,7 +266,8 @@ __attribute__((noinline)) void port_enter(void)
     pt_pidx = galaxy_port_index(s);
     pt_tier = (uint8_t)((g_gx.info[s] >> 6) & 3u);
     pt_cls  = (uint8_t)((g_gx.info[s] >> 2) & 7u);
-    pt_ntabs = (pt_tier == TIER_SAFE) ? 4 : 3;
+    pt_ntabs = (pt_tier == TIER_SAFE) ? 5 : 4;
+    pt_who  = person_at(s);
     pt_tab = 0;
     pt_sel = 0;
     pt_msg = NULL;
@@ -232,6 +280,10 @@ __attribute__((noinline)) void port_enter(void)
         set_msg(T("RELIC DELIVERED! +$5000 CREDITS!"));
         sfx_play(SFX_FANFARE, SFX_PRI_TOP);
     }
+
+    /* A parcel for this port: its person has something to say first */
+    if (talk_dock())
+        pt_tab = TAB_TALK;
 
     /* Auto-save on docking */
     save_write(g_save_slot);
@@ -250,30 +302,24 @@ __attribute__((noinline)) bool port_update(void)
         uint8_t old = pt_sel;
         pt_sel = (pt_sel == 0) ? (uint8_t)(n - 1) : (uint8_t)(pt_sel - 1);
         sfx_play(SFX_BLIP, SFX_PRI_LOW);
+        if (pt_tab == TAB_TALK) talk_moved();
         port_draw_row(old);
         port_draw_row(pt_sel);
     } else if (in_pressed & IN_DOWN) {
         uint8_t old = pt_sel;
         pt_sel = (uint8_t)((pt_sel + 1) % n);
         sfx_play(SFX_BLIP, SFX_PRI_LOW);
+        if (pt_tab == TAB_TALK) talk_moved();
         port_draw_row(old);
         port_draw_row(pt_sel);
     } else if (in_pressed & (IN_R1 | IN_RIGHT)) {
-        pt_tab = (uint8_t)((pt_tab + 1) % pt_ntabs);
-        pt_sel = 0;
-        pt_msg = NULL;
-        sfx_play(SFX_BLIP, SFX_PRI_LOW);
+        turn_to((uint8_t)((pt_tab + 1) % pt_ntabs));
         port_draw();
     } else if (in_pressed & (IN_L1 | IN_LEFT)) {
-        pt_tab = (pt_tab == 0) ? (uint8_t)(pt_ntabs - 1) : (uint8_t)(pt_tab - 1);
-        pt_sel = 0;
-        pt_msg = NULL;
-        sfx_play(SFX_BLIP, SFX_PRI_LOW);
+        turn_to((pt_tab == 0) ? (uint8_t)(pt_ntabs - 1) : (uint8_t)(pt_tab - 1));
         port_draw();
     } else if (in_pressed & IN_B) {
-        save_write(g_save_slot);
-        sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
-        return true;
+        return leave();
     } else if (pt_tab == 1 && (in_pressed & IN_X) && pt_sel < NUM_SPECIES) {
         /* Keep 1 specimen for manifest */
         if (g_voy.stasis[pt_sel] == 0) {
@@ -292,12 +338,12 @@ __attribute__((noinline)) bool port_update(void)
         }
         port_draw();
     } else if (in_pressed & IN_A) {
-        if (pt_sel == n - 1) {
-            save_write(g_save_slot);
-            sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
-            return true;
-        }
-        if (pt_tab == 0) {
+        if (pt_sel == n - 1)
+            return leave();
+        if (pt_tab == TAB_TALK) {
+            set_msg(talk_act(pt_sel));
+            if (pt_sel >= tab_lines()) pt_sel = 0;
+        } else if (pt_tab == 0) {
             uint8_t c = pt_sel;
             bool sells = (pt_cls & (1u << c)) != 0;
             uint16_t pr = comm_price(c);
@@ -358,7 +404,7 @@ __attribute__((noinline)) bool port_update(void)
                     set_msg(T("ENERGY ALREADY FULL"));
                     sfx_play(SFX_DENY, SFX_PRI_LOW);
                 } else {
-                    uint8_t rate = EN_PRICE[pt_tier];
+                    uint8_t rate = repair_price();
                     uint8_t need = (uint8_t)(mx - g_voy.energy);
                     uint32_t can = g_voy.credits / rate;
                     if (can == 0) {
@@ -402,7 +448,7 @@ __attribute__((noinline)) bool port_update(void)
                     sfx_play(SFX_FANFARE, SFX_PRI_EVENT);
                 }
             }
-        } else if (pt_tab == 3) {
+        } else if (pt_tab == TAB_BANK) {
             if (pt_sel == 0 && g_voy.credits >= 100u) {
                 g_voy.credits -= 100u; g_voy.bank += 100u;
                 set_msg(T("DEPOSITED $100")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);

@@ -7,9 +7,12 @@
 - **Sections A and B are done**: the 7800's rules. The user has played them, and likes them.
 - **Sound** is on the OPL2 (music), PSG and PCM (effects), as in MegaGammaForce. Changes of screen no longer show scrambled
   tiles. Both wait for the user's ears and eyes.
-- Next: C1-C5 (people and jobs), then C6-C9, D, E.
-- Room: 29,705 bytes free above a 1 KB stack. Resident 19.0K, slot 15.0K, set by deep space. XRAM: under 26K of 64K used.
-- Tests: `tests/run.py`, 20, all passing in the emulator.
+- **Section C is done** (people, jobs, amends, favours, keepsakes), in the emulator. It waits for a play-test: the pay, the
+  time given, and how fast standing moves.
+- Next: D (the story), then E.
+- Room: 28,691 bytes free above a 1 KB stack. Resident 19.9K, slot 15.1K, set by deep space (S). The starport (D) is 13.8K, so
+  the story wants an overlay of its own. XRAM: under 28K of 64K used.
+- Tests: `tests/run.py`, 25, all passing in the emulator.
 
 ## The user has decided
 - The rules follow the 7800's, so 2 crates a planet. NEW VOYAGE asks before replacing a voyage.
@@ -26,6 +29,9 @@
   the test `galaxies` with `--out DIR`, copy it from there).
 - The manual's text (`manual.html`) has the new rules; its PDF and pictures are still 1.0's: `tools/make_manual.py`, once
   the rules have been played.
+- The manual has only a line on the people: they want a page of their own, best written with the story's.
+- The 7800's BLINKERS and BURROWERS are SKITTERS and DODGERS here. `story/people.txt` is a copy of its, with that one change.
+- Save version 3 is this branch's: if D adds fields before 2.0 is out, raise it again all the same.
 - Once loaded here, a 1.0 voyage is converted, and 1.0 shows it as an EMPTY SLOT. Keep a copy of the `.sav` to go back.
 - The web player had no saves database, so by the SDK's docs it kept no voyages. It has one now (`db` in
   CMakeLists.txt); not tried in a browser.

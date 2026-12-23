@@ -19,6 +19,9 @@ typedef enum {
 /* The 8 compass directions, clockwise from north */
 extern const int8_t gdx[8], gdy[8];
 
+/* By a planet's level, from 1: the first of the three kinds of creature there, up to 4 */
+extern const uint8_t level_kinds[5];
+
 static inline uint8_t sec_tier(uint8_t s) { return (uint8_t)((g_gx.info[s] >> 6) & 3u); }
 static inline uint8_t sec_type(uint8_t s) { return (uint8_t)(g_gx.info[s] & 3u); }
 static inline uint8_t sec_sub(uint8_t s) { return (uint8_t)((g_gx.info[s] >> 2) & 7u); }

@@ -3,6 +3,7 @@
 #include "galaxy.h"
 #include "game.h"
 #include "math_fixed.h"
+#include "people.h"
 
 uint8_t map_enc_wave = 1;
 uint8_t map_dest_sector = 0;
@@ -10,6 +11,8 @@ uint8_t map_dest_sector = 0;
 /* 8 compass directions: 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW */
 const int8_t gdx[8] = {  0,  1,  1,  1,  0, -1, -1, -1 };
 const int8_t gdy[8] = { -1, -1,  0,  1,  1,  1,  0, -1 };
+
+const uint8_t level_kinds[5] = { 0, 1, 2, 2, 3 };
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
@@ -83,9 +86,10 @@ bool galaxy_roll_encounter(uint8_t sec)
     if (tier == TIER_SAFE) return false;
     static const uint8_t odds[4] = { 0, 77, 115, 154 }; /* 0%, 30%, 45%, 60% of 256 */
     uint16_t ch = odds[tier];
-    if (sec_type(sec) == GT_NEBULA) ch += 64; /* +25% */
-    if (ch > 240) ch = 240;
-    if (rng_u8() < (uint8_t)ch) {
+    /* Pirates hide in nebulae: 25% more. But Sister Ansel's favour is to say where. */
+    if (sec_type(sec) == GT_NEBULA && !trusts(WHO_ANSEL)) ch += 64;
+    if (person_level(WHO_ZILL) == LV_POOR) ch += 77; /* she pays them to: 30% */
+    if (rng_u8() < ch) {
         uint8_t w = (uint8_t)(g_gx.danger[sec] + (rng_u8() & 1u));
         if (w < 1) w = 1;
         if (w > WV_MAX) w = WV_MAX;

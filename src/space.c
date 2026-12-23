@@ -3,6 +3,7 @@
 #include "game.h"
 #include "input.h"
 #include "math_fixed.h"
+#include "people.h"
 #include "music.h"
 #include "sfx.h"
 #include "space.h"
@@ -374,7 +375,8 @@ static void kill_pirate(uint8_t idx)
 
     if (t == PR_RAID || t == PR_GUN) {
         g_voy.kills++;
-        g_voy.credits += (t == PR_RAID) ? 10u : 25u;
+        uint8_t pay = (t == PR_RAID) ? 10 : 25;
+        g_voy.credits += trusts(WHO_MARROW) ? pay * 2u : pay; /* his favour */
         if ((rng_u8() & 3u) == 0)
             spawn_pod(px, py);
     }
@@ -1253,10 +1255,12 @@ __attribute__((noinline)) bool escape_update(void)
         g_voy.u_hull = salvage(g_voy.u_hull);
         g_voy.u_holds = salvage(g_voy.u_holds);
         g_voy.energy = voy_hull_max();
-        g_voy.credits /= 10u;
+        g_voy.credits /= trusts(WHO_BRISK) ? 5u : 10u; /* her favour */
         g_voy.ore = g_voy.org = g_voy.eqp = 0;
         memset(g_voy.stasis, 0, sizeof(g_voy.stasis));
-        memset(g_voy.keep, 0, sizeof(g_voy.keep));
+        if (!trusts(WHO_QUILL)) /* his: the kept ones are safe */
+            memset(g_voy.keep, 0, sizeof(g_voy.keep));
+        job_lost();
         if (g_voy.relic_state == 1) g_voy.relic_state = 0;
         return true;
     }
