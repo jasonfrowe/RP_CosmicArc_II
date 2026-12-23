@@ -48,15 +48,16 @@ def read_colours(path):
     return w, h, out
 
 
-def pack256(path, rows, clear):
-    """A 256-colour palette, and a byte a pixel. Colour 0 is black, or see-through if clear."""
-    if not clear and any(c is None for row in rows for c in row):
+def pack256(path, rows, clear=None):
+    """A 256-colour palette, and a byte a pixel. Colour 0 is black, or what
+    shows where the picture's see-through."""
+    if clear is None and any(c is None for row in rows for c in row):
         sys.exit(f"{path}: has see-through pixels")
     colours = sorted({c for row in rows for c in row} - {None})
     if len(colours) > 255:
         sys.exit(f"{path}: {len(colours)} colours, as the VGA shows them; 255 at most")
     index = {c: i for i, c in enumerate(colours, 1)} | {None: 0}
-    return (struct.pack("<256H", 0 if clear else 0x20, *colours, *[0] * (255 - len(colours)))
+    return (struct.pack("<256H", 0x20 if clear is None else clear, *colours, *[0] * (255 - len(colours)))
             + bytes(index[c] for row in rows for c in row))
 
 

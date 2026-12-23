@@ -34,7 +34,7 @@ def picture(path):
         rows = [[c for c in row for _ in range(2)] for row in rows]
     elif (w, h) != (320, 96):
         fail(f"{path}: {w} x {h}, not 320 x 96")
-    return pack256(path, rows, clear=False)
+    return pack256(path, rows)
 
 
 def main():

@@ -41,11 +41,16 @@ def parse(path):
     return people
 
 
+# The portrait has a hole in the panel, with space behind: so its see-through pixels are the
+# panel's own colour (C_PANEL in gen_art.py)
+PANEL = 12 >> 3 | 18 >> 3 << 6 | 36 >> 3 << 11 | 0x20
+
+
 def portrait(path):
     w, h, rows = read_colours(str(path))
     if (w, h) != (56, 64):
         fail(f"{path}: {w} x {h}, not 56 x 64")
-    return pack256(path, rows, clear=True)
+    return pack256(path, rows, clear=PANEL)
 
 
 def main():
