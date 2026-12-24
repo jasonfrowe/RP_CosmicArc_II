@@ -1,444 +1,361 @@
 #!/usr/bin/env python3
-"""Generate looping OPL2 VGM music tracks for Cosmic Arc II (RP6502).
+"""The music: arranges tools/songs.py for the nine channels of the OPL2, as looping VGMs in music/.
 
-Uses OPL2 channels 0-5 (leaving channels 7-8 free for SFX):
-  ch 0: Lead synth
-  ch 1: Harmony / counter-melody
-  ch 2: Bass
-  ch 3: Pad / chord root
-  ch 4: Arp / sparkle
-  ch 5: Percussion (kick/snare/hat FM synth)
+  python3 tools/gen_music.py            all of it (or name songs)
+  tools/hear_music.py                   measures the instruments, and plays the songs into WAVs
 
-Writes:
-  music/Title.vgm
-  music/Map.vgm
-  music/Space.vgm
-  music/Pirates.vgm
-  music/Planet.vgm
+Channels: 0 lead, 1 second voice, 2 bass, 3-5 the pad's three notes, 6 arpeggio, 7 kick, snare and toms,
+8 hats and cymbals.
+
+An FM patch's loudness has little to do with its volume register: it changes with the patch, and with the
+note. So each instrument was measured on an emulator, at every octave (tools/music_levels.json), and MIX below
+says how loud a part should *sound*. A changed instrument has to be measured again: this stops if it wasn't.
 """
 
-import math
+import json
 import struct
+import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VGM_RATE = 44100
-OPL_RATE = 49716.0
+sys.path.insert(0, str(ROOT / "tools"))
+from songs import SONGS  # noqa: E402
 
-MOD_OFF = [0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12]
-CAR_OFF = [0x03, 0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x13, 0x14, 0x15]
+LEVELS = ROOT / "tools" / "music_levels.json"
+MOD = (0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12)
+CAR = tuple(m + 3 for m in MOD)
+LEAD, SECOND, BASS, PAD, ARP, DRUM, HAT = 0, 1, 2, 3, 6, 7, 8
 
-NOTE_MAP = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4,
-            "F": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8,
-            "A": 9, "A#": 10, "Bb": 10, "B": 11}
+# How loud each part sounds, in dB. The whole is set by MASTER.
+MASTER = -35.5
+MIX = dict(lead=0, second=-7, bass=-1.5, pad=-13, arp=-9.5, drum=1.5, hat=-11)
+
+# Modulator then carrier: flags and multiple, scaling and level, attack and decay, sustain and release, wave.
+# Then feedback and connection.
+INSTRUMENTS = dict(
+    brass=(0x21, 0x1A, 0x92, 0x26, 0, 0x61, 0, 0x82, 0x27, 0, 0x0A),
+    horn=(0x21, 0x20, 0x73, 0x36, 0, 0x61, 0, 0x73, 0x26, 0, 0x08),
+    saw=(0x21, 0x17, 0xF3, 0x27, 0, 0x61, 0, 0xF3, 0x37, 0, 0x0C),
+    reed=(0x22, 0x1E, 0x83, 0x26, 0, 0x61, 0, 0x73, 0x26, 0, 0x04),
+    flute=(0x21, 0x2A, 0x74, 0x46, 0, 0x61, 0, 0x63, 0x26, 0, 0x04),
+    vibes=(0x04, 0x26, 0xF5, 0xF5, 0, 0x81, 0, 0xF4, 0xF5, 0, 0x00),
+    bell=(0x07, 0x24, 0xF4, 0xF4, 0, 0x01, 0, 0xF4, 0xF4, 0, 0x00),
+    musicbox=(0x05, 0x26, 0xF6, 0xF5, 0, 0x02, 0, 0xF5, 0xF5, 0, 0x00),
+    marimba=(0x04, 0x20, 0xF9, 0xF8, 0, 0x01, 0, 0xF6, 0xF6, 0, 0x00),
+    epiano=(0x01, 0x1E, 0xF4, 0x56, 0, 0x01, 0, 0xF4, 0xF6, 0, 0x06),
+    pluck=(0x03, 0x1A, 0xF6, 0xF6, 0, 0x01, 0, 0xF5, 0xF5, 0, 0x04),
+    sequence=(0x01, 0x10, 0xF6, 0xF6, 0, 0x01, 0, 0xF5, 0xF6, 0, 0x0A),
+    stab=(0x21, 0x18, 0xF6, 0x47, 0, 0x21, 0, 0xF5, 0x47, 0, 0x0A),
+    strings=(0x61, 0x1E, 0x53, 0x25, 0, 0x61, 0, 0x53, 0x25, 0, 0x0A),
+    glass=(0x62, 0x28, 0x43, 0x25, 0, 0xA1, 0, 0x53, 0x25, 0, 0x02),
+    synbass=(0x21, 0x0E, 0xF4, 0x28, 0, 0x21, 0, 0xF4, 0x38, 0, 0x08),
+    growl=(0x21, 0x0B, 0xF3, 0x28, 0, 0x21, 0, 0xF4, 0x38, 0, 0x0C),
+    roundbass=(0x21, 0x17, 0xF5, 0x58, 0, 0x21, 0, 0xF4, 0x47, 0, 0x04),
+)
+
+# A drum: its patch, its note's fall (Hz, a frame each; the last stays), and its loudness beside the others
+DRUMS = dict(
+    K=((0x02, 0x06, 0xFA, 0xFA, 0, 0x01, 0, 0xF7, 0xF8, 0, 0x06), (240, 150, 95, 68, 55), 0),
+    S=((0x0C, 0x02, 0xF8, 0xF8, 0, 0x02, 0, 0xF8, 0xF7, 0, 0x0E), (210, 180), -1),
+    s=((0x0C, 0x02, 0xF8, 0xF8, 0, 0x02, 0, 0xF9, 0xF9, 0, 0x0E), (210, 180), -10),
+    T=((0x01, 0x18, 0xF7, 0xF7, 0, 0x01, 0, 0xF7, 0xF7, 0, 0x06), (260, 220, 190, 170), -1),
+    M=((0x01, 0x18, 0xF7, 0xF7, 0, 0x01, 0, 0xF7, 0xF7, 0, 0x06), (190, 160, 138, 122), -1),
+    L=((0x01, 0x18, 0xF7, 0xF7, 0, 0x01, 0, 0xF6, 0xF7, 0, 0x06), (140, 115, 98, 84), 0),
+    h=((0x0C, 0x00, 0xF8, 0xF8, 0, 0x07, 0, 0xFB, 0xFB, 0, 0x0E), (900,), 0),
+    o=((0x0C, 0x00, 0xF6, 0xF6, 0, 0x07, 0, 0xF7, 0xF7, 0, 0x0E), (900,), 0),
+    r=((0x0E, 0x10, 0xF6, 0xF6, 0, 0x07, 0, 0xF7, 0xF7, 0, 0x08), (620,), -1),
+    C=((0x0C, 0x00, 0xF4, 0xF4, 0, 0x05, 0, 0xF5, 0xF5, 0, 0x0E), (780,), 5),
+)
+
+NAMES = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6, "G": 7,
+         "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
+QUALITIES = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "m7": (0, 3, 7, 10), "maj7": (0, 4, 7, 11),
+             "sus4": (0, 5, 7)}
 
 
-def note_hz(name):
-    if not name or name in ("-", "."):
-        return None
-    if len(name) >= 3 and name[1] in ("#", "b"):
-        pc = NOTE_MAP[name[:2]]
-        octv = int(name[2:])
-    else:
-        pc = NOTE_MAP[name[0]]
-        octv = int(name[1:])
-    midi = (octv + 1) * 12 + pc
-    return 440.0 * (2.0 ** ((midi - 69) / 12.0))
+def crc(patch):
+    return zlib.crc32(repr(patch).encode()) & 0xFFFF
 
 
-def fnum_block(hz):
+def hz(note):
+    return 440.0 * 2.0 ** ((note - 69) / 12)
+
+
+def fnum(freq):
     for block in range(8):
-        f = round(hz * (2 ** (20 - block)) / OPL_RATE)
-        if 0 < f <= 1023:
+        f = round(freq * 2 ** (20 - block) / 49716.0)
+        if f < 1024:
             return f, block
     return 1023, 7
 
 
-class VgmBuilder:
-    def __init__(self):
-        self.data = bytearray()
-        self.total_samples = 0
-        self.loop_pos = None
-        self.loop_samples = 0
-        self.w(0x01, 0x20)  # enable waveform select
+# --------------------------------------------------------------------------- the notation
 
-    def w(self, reg, val):
-        self.data += bytes([0x5A, reg & 0xFF, val & 0xFF])
-
-    def mark_loop(self):
-        self.loop_pos = len(self.data)
-        self.loop_samples = self.total_samples
-
-    def wait_samples(self, n):
-        self.total_samples += n
-        while n > 0:
-            if n == 735:
-                self.data.append(0x62)
-                n = 0
-            elif n == 882:
-                self.data.append(0x63)
-                n = 0
-            else:
-                step = min(n, 0xFFFF)
-                self.data += bytes([0x61]) + struct.pack("<H", step)
-                n -= step
-
-    def patch(self, ch, mod_mult=1, mod_tl=20, mod_ar=15, mod_dr=6, mod_sl=4, mod_rr=6, mod_wave=0,
-              car_mult=1, car_tl=12, car_ar=15, car_dr=5, car_sl=3, car_rr=6, car_wave=0,
-              feedback=2, conn=0, sustain=1):
-        m, c = MOD_OFF[ch], CAR_OFF[ch]
-        self.w(0x20 + m, (sustain << 5) | (mod_mult & 0x0F))
-        self.w(0x20 + c, (sustain << 5) | (car_mult & 0x0F))
-        self.w(0x40 + m, mod_tl & 0x3F)
-        self.w(0x40 + c, car_tl & 0x3F)
-        self.w(0x60 + m, ((mod_ar & 0xF) << 4) | (mod_dr & 0xF))
-        self.w(0x60 + c, ((car_ar & 0xF) << 4) | (car_dr & 0xF))
-        self.w(0x80 + m, ((mod_sl & 0xF) << 4) | (mod_rr & 0xF))
-        self.w(0x80 + c, ((car_sl & 0xF) << 4) | (car_rr & 0xF))
-        self.w(0xE0 + m, mod_wave & 3)
-        self.w(0xE0 + c, car_wave & 3)
-        self.w(0xC0 + ch, ((feedback & 7) << 1) | (conn & 1))
-
-    def key_on(self, ch, hz):
-        f, b = fnum_block(hz)
-        self.w(0xB0 + ch, 0)
-        self.w(0xA0 + ch, f & 0xFF)
-        self.w(0xB0 + ch, 0x20 | (b << 2) | (f >> 8))
-
-    def key_off(self, ch):
-        self.w(0xB0 + ch, 0)
-
-    def drum(self, ch, kind):
-        if kind == "K":  # kick
-            self.patch(ch, mod_mult=1, mod_tl=10, mod_ar=15, mod_dr=12, mod_sl=8, mod_rr=10,
-                       car_mult=1, car_tl=8, car_ar=15, car_dr=10, car_sl=12, car_rr=10,
-                       feedback=4, sustain=0)
-            self.key_on(ch, 72.0)
-        elif kind == "S":  # snare
-            self.patch(ch, mod_mult=5, mod_tl=4, mod_ar=15, mod_dr=11, mod_sl=10, mod_rr=10,
-                       car_mult=3, car_tl=10, car_ar=15, car_dr=11, car_sl=12, car_rr=10,
-                       feedback=7, mod_wave=1, sustain=0)
-            self.key_on(ch, 240.0)
-        elif kind == "H":  # hi-hat
-            self.patch(ch, mod_mult=7, mod_tl=8, mod_ar=15, mod_dr=14, mod_sl=14, mod_rr=12,
-                       car_mult=6, car_tl=18, car_ar=15, car_dr=14, car_sl=14, car_rr=12,
-                       feedback=7, mod_wave=2, sustain=0)
-            self.key_on(ch, 880.0)
-
-    def build_vgm(self):
-        self.data.append(0x66)
-        hdr = bytearray(0x40)
-        hdr[0:4] = b"Vgm "
-        eof_offset = 0x40 + len(self.data) - 4
-        struct.pack_into("<I", hdr, 0x04, eof_offset)
-        struct.pack_into("<I", hdr, 0x08, 0x00000151)  # VGM 1.51
-        struct.pack_into("<I", hdr, 0x18, self.total_samples)
-        if self.loop_pos is not None:
-            struct.pack_into("<I", hdr, 0x1C, 0x40 + self.loop_pos - 0x1C)
-            struct.pack_into("<I", hdr, 0x20, self.total_samples - self.loop_samples)
-        struct.pack_into("<I", hdr, 0x24, 60)  # 60 Hz
-        struct.pack_into("<I", hdr, 0x34, 0x40 - 0x34)  # data offset
-        struct.pack_into("<I", hdr, 0x50 - 0x50, 0)  # keep v1.51 header at 0x40
-        # Wait: YM3812 clock is at 0x50, so use 0x80-byte header for proper VGM 1.51
-        hdr = bytearray(0x80)
-        hdr[0:4] = b"Vgm "
-        struct.pack_into("<I", hdr, 0x04, 0x80 + len(self.data) - 4)
-        struct.pack_into("<I", hdr, 0x08, 0x00000151)
-        struct.pack_into("<I", hdr, 0x18, self.total_samples)
-        if self.loop_pos is not None:
-            struct.pack_into("<I", hdr, 0x1C, 0x80 + self.loop_pos - 0x1C)
-            struct.pack_into("<I", hdr, 0x20, self.total_samples - self.loop_samples)
-        struct.pack_into("<I", hdr, 0x24, 60)
-        struct.pack_into("<I", hdr, 0x34, 0x80 - 0x34)
-        struct.pack_into("<I", hdr, 0x50, 3579545)  # YM3812 clock
-        return bytes(hdr) + bytes(self.data)
+def tune(text, up=0):
+    """[(sixteenth, note, how many)]"""
+    out, at = [], 0
+    for tok in text.replace("|", " ").split():
+        name, n = tok.split(":")
+        if name != "r":
+            out.append((at, 12 * (int(name[-1]) + 1) + NAMES[name[:-1]] + up, int(n)))
+        at += int(n)
+    return out
 
 
-def render_song(bpm, patches, patterns):
-    """patterns: list of dicts with keys lead, harm, bass, pad, arp, drums (16-step lists)."""
-    v = VgmBuilder()
-    for ch, p in patches.items():
-        v.patch(ch, **p)
-    v.mark_loop()
-    step_samples = round(VGM_RATE * 60.0 / bpm / 4.0)  # 16th note
-    for pat in patterns:
-        steps = len(pat["bass"])
-        for i in range(steps):
-            for ch, key in ((0, "lead"), (1, "harm"), (2, "bass"), (3, "pad"), (4, "arp")):
-                if key in pat:
-                    n = pat[key][i]
-                    if n == ".":
-                        v.key_off(ch)
-                    elif n != "-":
-                        hz = note_hz(n)
-                        if hz:
-                            v.key_on(ch, hz)
-            if "drums" in pat:
-                d = pat["drums"][i]
-                if d in ("K", "S", "H"):
-                    v.drum(5, d)
-            v.wait_samples(step_samples)
-    return v.build_vgm()
+def check_tune(where, text, bars, bar):
+    lens = [sum(int(t.split(":")[1]) for t in b.split()) for b in text.split("|")]
+    if lens != [bar] * bars:
+        sys.exit(f"{where}: bars of {lens}, not {bars} of {bar}")
 
 
-def s16(text):
-    toks = text.split()
-    assert len(toks) == 16, f"Expected 16 steps, got {len(toks)}: {text}"
-    return toks
+def chord(name, up):
+    """(the bass's pitch class, the chord's from its root up)"""
+    name, _, low = name.partition("/")
+    root = name[:2] if name[1:2] in ("#", "b") else name[:1]
+    pcs = [(NAMES[root] + up + i) % 12 for i in QUALITIES[name[len(root):]]]
+    return (NAMES[low] + up) % 12 if low else pcs[0], pcs
 
 
-def build_title():
-    # D minor heroic synthwave, 118 BPM
-    patches = {
-        0: dict(mod_mult=2, mod_tl=18, mod_ar=15, mod_dr=5, mod_sl=3, mod_rr=5,
-                car_mult=1, car_tl=10, car_ar=15, car_dr=4, car_sl=2, car_rr=6, feedback=3, car_wave=1),
-        1: dict(mod_mult=1, mod_tl=24, mod_ar=14, mod_dr=6, mod_sl=4, mod_rr=5,
-                car_mult=1, car_tl=16, car_ar=14, car_dr=5, car_sl=4, car_rr=6, feedback=1),
-        2: dict(mod_mult=1, mod_tl=14, mod_ar=15, mod_dr=8, mod_sl=5, mod_rr=7,
-                car_mult=1, car_tl=8, car_ar=15, car_dr=6, car_sl=4, car_rr=8, feedback=3, car_wave=1),
-        3: dict(mod_mult=1, mod_tl=30, mod_ar=9, mod_dr=3, mod_sl=2, mod_rr=4,
-                car_mult=1, car_tl=20, car_ar=9, car_dr=3, car_sl=2, car_rr=4, feedback=1),
-        4: dict(mod_mult=3, mod_tl=26, mod_ar=15, mod_dr=9, mod_sl=6, mod_rr=8,
-                car_mult=2, car_tl=20, car_ar=15, car_dr=8, car_sl=6, car_rr=8, feedback=1),
-    }
-    bars = [
-        dict(
-            lead=s16("D5 - - - F5 - A5 - G5 - F5 - E5 - - ."),
-            harm=s16("A4 - - - D5 - F5 - E5 - D5 - C5 - - ."),
-            bass=s16("D2 - D3 - D2 - D3 - D2 - D3 - D2 - F2 -"),
-            pad =s16("D3 - - - - - - - - - - - - - - -"),
-            arp =s16("D4 F4 A4 D5 D4 F4 A4 D5 D4 F4 A4 D5 D4 F4 A4 D5"),
-            drums=s16("K - H - S - H - K - H K S - H -"),
-        ),
-        dict(
-            lead=s16("Bb4 - - - D5 - F5 - E5 - D5 - C5 - - ."),
-            harm=s16("F4 - - - Bb4 - D5 - C5 - Bb4 - A4 - - ."),
-            bass=s16("Bb1 - Bb2 - Bb1 - Bb2 - C2 - C3 - C2 - C3 -"),
-            pad =s16("Bb2 - - - - - - - C3 - - - - - - -"),
-            arp =s16("Bb3 D4 F4 Bb4 Bb3 D4 F4 Bb4 C4 E4 G4 C5 C4 E4 G4 C5"),
-            drums=s16("K - H - S - H - K - H K S - H S"),
-        ),
-        dict(
-            lead=s16("D5 - - - F5 - A5 - C6 - Bb5 - A5 - G5 -"),
-            harm=s16("A4 - - - D5 - F5 - A5 - G5 - F5 - E5 -"),
-            bass=s16("D2 - D3 - D2 - D3 - F2 - F3 - G2 - G3 -"),
-            pad =s16("D3 - - - - - - - F3 - - - G3 - - -"),
-            arp =s16("D4 F4 A4 D5 D4 F4 A4 D5 F4 A4 C5 F5 G4 Bb4 D5 G5"),
-            drums=s16("K - H - S - H - K - H K S - H -"),
-        ),
-        dict(
-            lead=s16("A5 - - - G5 - F5 - E5 - - - A4 - C#5 -"),
-            harm=s16("F5 - - - E5 - D5 - C#5 - - - E4 - A4 -"),
-            bass=s16("A2 - A2 - G2 - F2 - E2 - A1 - A2 - A1 -"),
-            pad =s16("A2 - - - - - - - A2 - - - - - - -"),
-            arp =s16("A3 C#4 E4 A4 A3 C#4 E4 A4 A3 C#4 E4 A4 G4 E4 C#4 A3"),
-            drums=s16("K - H - S - H - K K H - S - S S"),
-        ),
-    ]
-    return render_song(118, patches, bars)
+def pattern(p, k):
+    """A part's pattern for bar k: the one, or the next of a list"""
+    return p if isinstance(p, str) else p[k % len(p)]
 
 
-def build_map():
-    # Calm atmospheric A minor synthwave, 102 BPM
-    patches = {
-        0: dict(mod_mult=1, mod_tl=26, mod_ar=12, mod_dr=5, mod_sl=3, mod_rr=5,
-                car_mult=1, car_tl=14, car_ar=12, car_dr=4, car_sl=3, car_rr=5, feedback=1),
-        1: dict(mod_mult=2, mod_tl=30, mod_ar=10, mod_dr=4, mod_sl=3, mod_rr=4,
-                car_mult=1, car_tl=20, car_ar=10, car_dr=4, car_sl=3, car_rr=4, feedback=0),
-        2: dict(mod_mult=1, mod_tl=20, mod_ar=14, mod_dr=7, mod_sl=4, mod_rr=6,
-                car_mult=1, car_tl=12, car_ar=14, car_dr=6, car_sl=4, car_rr=6, feedback=2),
-        3: dict(mod_mult=1, mod_tl=32, mod_ar=7, mod_dr=3, mod_sl=2, mod_rr=3,
-                car_mult=1, car_tl=22, car_ar=7, car_dr=3, car_sl=2, car_rr=3, feedback=0),
-        4: dict(mod_mult=2, mod_tl=28, mod_ar=15, mod_dr=9, mod_sl=8, mod_rr=8,
-                car_mult=1, car_tl=22, car_ar=15, car_dr=9, car_sl=8, car_rr=8, feedback=0),
-    }
-    bars = [
-        dict(
-            lead=s16("E5 - - - - - D5 - C5 - - - B4 - - ."),
-            harm=s16("A4 - - - - - - - G4 - - - - - - ."),
-            bass=s16("A2 - - - E2 - - - A2 - - - E2 - G2 -"),
-            pad =s16("A3 - - - - - - - - - - - - - - -"),
-            arp =s16("A3 C4 E4 A4 E4 C4 A3 C4 E4 A4 E4 C4 A3 C4 E4 A4"),
-            drums=s16("K - - - - - H - S - - - - - H -"),
-        ),
-        dict(
-            lead=s16("C5 - - - D5 - E5 - G5 - - - E5 - - ."),
-            harm=s16("F4 - - - - - - - G4 - - - - - - ."),
-            bass=s16("F2 - - - C2 - - - G2 - - - D2 - - -"),
-            pad =s16("F3 - - - - - - - G3 - - - - - - -"),
-            arp =s16("F3 A3 C4 F4 C4 A3 F3 A3 G3 B3 D4 G4 D4 B3 G3 B3"),
-            drums=s16("K - - - - - H - S - - - K - H -"),
-        ),
-        dict(
-            lead=s16("A5 - - - G5 - E5 - D5 - - - C5 - B4 -"),
-            harm=s16("C5 - - - - - - - B4 - - - A4 - - ."),
-            bass=s16("A2 - - - E2 - - - D2 - - - A1 - - -"),
-            pad =s16("A3 - - - - - - - D3 - - - - - - -"),
-            arp =s16("A3 C4 E4 A4 E4 C4 A3 C4 D4 F4 A4 D5 A4 F4 D4 A3"),
-            drums=s16("K - - - - - H - S - - - - - H -"),
-        ),
-        dict(
-            lead=s16("E5 - - - - - C5 - B4 - - - - - - ."),
-            harm=s16("G4 - - - - - - - E4 - - - - - - ."),
-            bass=s16("E2 - - - B1 - - - E2 - - - G2 - E2 -"),
-            pad =s16("E3 - - - - - - - - - - - - - - -"),
-            arp =s16("E3 G3 B3 E4 B3 G3 E3 G3 E3 G#3 B3 E4 B3 G#3 E3 B3"),
-            drums=s16("K - - - - - H - S - - - - - H -"),
-        ),
-    ]
-    return render_song(102, patches, bars)
+def hits(p, k):
+    """[(sixteenth, character, how many)]: a hit lasts through the - after it, or to the next one if none"""
+    p = pattern(p, k)
+    out = []
+    for i, c in enumerate(p):
+        if c not in ".-":
+            n = 1
+            while i + n < len(p) and p[i + n] == "-":
+                n += 1
+            out.append((i, c, n))
+    return out
 
 
-def build_space():
-    # Driving A minor deep space combat, 132 BPM
-    patches = {
-        0: dict(mod_mult=2, mod_tl=15, mod_ar=15, mod_dr=7, mod_sl=3, mod_rr=7,
-                car_mult=1, car_tl=9, car_ar=15, car_dr=5, car_sl=2, car_rr=7, feedback=4, car_wave=1),
-        1: dict(mod_mult=3, mod_tl=22, mod_ar=15, mod_dr=7, mod_sl=4, mod_rr=7,
-                car_mult=1, car_tl=15, car_ar=15, car_dr=6, car_sl=4, car_rr=7, feedback=2),
-        2: dict(mod_mult=1, mod_tl=10, mod_ar=15, mod_dr=9, mod_sl=6, mod_rr=8,
-                car_mult=1, car_tl=7, car_ar=15, car_dr=7, car_sl=5, car_rr=8, feedback=4, car_wave=1),
-        3: dict(mod_mult=1, mod_tl=28, mod_ar=12, mod_dr=4, mod_sl=3, mod_rr=5,
-                car_mult=1, car_tl=20, car_ar=12, car_dr=4, car_sl=3, car_rr=5, feedback=1),
-        4: dict(mod_mult=2, mod_tl=24, mod_ar=15, mod_dr=10, mod_sl=8, mod_rr=9,
-                car_mult=1, car_tl=18, car_ar=15, car_dr=9, car_sl=7, car_rr=9, feedback=2),
-    }
-    bars = [
-        dict(
-            lead=s16("A4 - C5 - E5 - - C5 D5 - C5 - B4 - A4 -"),
-            harm=s16("E4 - A4 - C5 - - A4 B4 - A4 - G4 - E4 -"),
-            bass=s16("A2 A2 A3 A2 A2 A2 A3 A2 A2 A2 A3 A2 G2 G2 A2 A2"),
-            pad =s16("A3 - - - - - - - - - - - - - - -"),
-            arp =s16("A4 E4 C4 E4 A4 E4 C4 E4 A4 E4 C4 E4 G4 D4 B3 D4"),
-            drums=s16("K - H - S - H K K - H - S - H -"),
-        ),
-        dict(
-            lead=s16("F5 - - E5 D5 - C5 - E5 - - D5 C5 - B4 -"),
-            harm=s16("C5 - - C5 A4 - A4 - B4 - - B4 G4 - G4 -"),
-            bass=s16("F2 F2 F3 F2 F2 F2 F3 F2 G2 G2 G3 G2 G2 G2 G3 G2"),
-            pad =s16("F3 - - - - - - - G3 - - - - - - -"),
-            arp =s16("F4 C4 A3 C4 F4 C4 A3 C4 G4 D4 B3 D4 G4 D4 B3 D4"),
-            drums=s16("K - H - S - H K K - H K S - H S"),
-        ),
-        dict(
-            lead=s16("A5 - - G5 E5 - C5 - D5 - E5 - F5 - E5 -"),
-            harm=s16("E5 - - D5 C5 - A4 - A4 - C5 - D5 - C5 -"),
-            bass=s16("A2 A2 A3 A2 A2 A2 A3 A2 D2 D2 D3 D2 D2 D2 D3 D2"),
-            pad =s16("A3 - - - - - - - D3 - - - - - - -"),
-            arp =s16("A4 E4 C4 E4 A4 E4 C4 E4 D5 A4 F4 A4 D5 A4 F4 A4"),
-            drums=s16("K - H - S - H K K - H - S - H -"),
-        ),
-        dict(
-            lead=s16("E5 - - - D5 - C5 - B4 - - - E5 - G#5 -"),
-            harm=s16("B4 - - - B4 - A4 - G#4 - - - B4 - E5 -"),
-            bass=s16("E2 E2 E3 E2 E2 E2 E3 E2 E2 E2 E3 E2 E2 G#2 B2 E3"),
-            pad =s16("E3 - - - - - - - E3 - - - - - - -"),
-            arp =s16("E4 B3 G#3 B3 E4 B3 G#3 B3 E4 B3 G#3 B3 E5 B4 G#4 E4"),
-            drums=s16("K - H - S - H K K K H - S S H S"),
-        ),
-    ]
-    return render_song(132, patches, bars)
+# --------------------------------------------------------------------------- the arranger
+
+class Arranger:
+    """Collects notes, by the frame, for each channel"""
+
+    def __init__(self, name, song, levels):
+        self.name, self.song, self.levels = name, song, levels
+        self.bar = song.get("bar", 16)
+        speed = song["speed"]
+        self.pair = speed if isinstance(speed, tuple) else (speed, speed)
+        self.notes = []           # (frame, end, channel, instrument or drum, note, dB)
+        self.voicing = None
+        self.marks = []           # each section's first frame
+
+    def frame(self, sixteenth):
+        a, b = self.pair
+        return sixteenth // 2 * (a + b) + sixteenth % 2 * a
+
+    def add(self, at, n, ch, ins, note, db):
+        self.notes.append((self.frame(at), self.frame(at + n), ch, ins, note, db))
+
+    def chords(self, sec, up):
+        out = []
+        for b in sec["chords"].split("|"):
+            both = [chord(c, up) for c in b.split()]
+            out.append([both[i * len(both) // self.bar] for i in range(self.bar)])
+        return out
+
+    def voice(self, pcs):
+        """Three notes of the chord, near the last three, so that the pad moves smoothly"""
+        if len(pcs) == 4:
+            pcs = pcs[1:]                      # the bass has the root
+        best = None
+        for inv in range(3):
+            order = pcs[inv:] + pcs[:inv]
+            for octave in (48, 60):
+                v = [octave + order[0]]
+                for pc in order[1:]:
+                    v.append(v[-1] + 1 + (pc - v[-1] - 1) % 12)
+                if v[0] < 52 or v[-1] > 76:
+                    continue
+                cost = sum(abs(a - b) for a, b in zip(v, self.voicing or (57, 62, 65)))
+                if best is None or cost < best[0]:
+                    best = (cost, v)
+        self.voicing = best[1]
+        return best[1]
+
+    def section(self, sec, start):
+        where, bar = f"{self.name}, section {len(self.marks)}", self.bar
+        up = sec.get("up", 0)
+        ins = {**self.song["ins"], **sec.get("ins", {})}
+        mix = {k: v + sec.get("mix", {}).get(k, 0) for k, v in MIX.items()}
+        chords = self.chords(sec, up)
+        nbars = len(chords)
+        at = lambda i: chords[min(i, nbars * bar - 1) // bar][min(i, nbars * bar - 1) % bar]
+
+        lead = tune(sec["lead"], up) if sec.get("lead") else []
+        if lead:
+            check_tune(where + ", lead", sec["lead"], nbars, bar)
+        for i, n, d in lead:
+            self.add(start + i, d, LEAD, ins["lead"], n, mix["lead"] + (0 if i % 4 == 0 else -1.5))
+
+        second = sec.get("second")
+        if second == "echo":
+            for i, n, d in lead:
+                self.add(start + i + 3, d, SECOND, ins["second"], n, mix["second"] - 3)
+        elif second == "harmony":
+            for i, n, d in lead:
+                under = next(m for m in range(n - 3, n - 15, -1) if m % 12 in at(i)[1])
+                self.add(start + i, d, SECOND, ins["second"], under, mix["second"])
+        elif second:
+            check_tune(where + ", second", second, nbars, bar)
+            for i, n, d in tune(second, up):
+                self.add(start + i, d, SECOND, ins["second"], n, mix["second"] + 1)
+
+        for b in range(nbars):
+            t = b * bar
+            for i, c, d in hits(sec["bass"], b):
+                low, pcs = at(t + i)
+                root = 28 + (low - 28) % 12                        # E1 to D#2
+                nxt = 28 + (at(t + bar)[0] - 28) % 12
+                n = {"R": root, "O": root + 12, "5": root + 7, "3": root + (pcs[1] - low) % 12, "a": nxt - 1}[c]
+                if c == "5" and (n % 12) not in pcs:
+                    n = root + 12
+                if c == "a" and nxt == root:
+                    n = root + 7
+                self.add(start + t + i, d, BASS, ins["bass"], n, mix["bass"] + (0 if i % 4 == 0 else -1.5))
+            for i, c, d in hits(sec["arp"], b):
+                low, pcs = at(t + i)
+                ladder = [n for n in range(60, 96) if n % 12 in pcs]
+                self.add(start + t + i, max(d, 2), ARP, ins["arp"], ladder[int(c)], mix["arp"] + (0, -3, -1.5, -3)[i % 4])
+            prev = None
+            for i, c, d in hits(sec["pad"], b):
+                cuts = [i] + [j for j in range(i + 1, i + d) if at(t + j) != at(t + j - 1)] + [i + d]
+                for x, y in zip(cuts, cuts[1:]):
+                    if at(t + x) != prev:
+                        prev = at(t + x)
+                        self.voice(prev[1])
+                    for v, n in enumerate(self.voicing):
+                        self.add(start + t + x, y - x, PAD + v, ins["pad"], n, mix["pad"])
+            kit = sec["fill"] if b == nbars - 1 and "fill" in sec else sec["kit"]
+            for i, c, d in hits(kit[0], 0):
+                self.add(start + t + i, 1, DRUM, c, None, mix["drum"])
+            for i, c, d in hits(kit[1], 0):
+                if b == 0 and i == 0 and "K" in kit[0]:
+                    c = "C"                                        # a section opens with a crash
+                self.add(start + t + i, 1, HAT, c, None, mix["hat"] + (0 if i % 4 == 0 else -2.5 if i % 2 == 0 else -5))
+        self.marks.append(self.frame(start))
+        return start + nbars * bar
+
+    # ----------------------------------------------------------------------- the registers
+
+    def level(self, ins, note, db):
+        """The carrier's level register, for it to sound this loud"""
+        m = self.levels[ins]
+        if note is None:
+            at = m["db"][0]
+        else:
+            x = min(max((note - 24) / 12, 0), len(m["db"]) - 1.001)
+            at = m["db"][int(x)] + (m["db"][int(x) + 1] - m["db"][int(x)]) * (x % 1)
+        return min(63, max(0, round((at - MASTER - db) / 0.75)))
+
+    def writes(self, end):
+        """{frame: [(register, value)]}. An echo that runs past the end is heard at the loop."""
+        at = {}
+
+        def put(frame, order, *regs):
+            at.setdefault(frame % end if frame >= end else frame, []).append((order, regs))
+        by_ch = {}
+        for n in sorted(self.notes, key=lambda n: n[0]):
+            by_ch.setdefault(n[2], []).append(n)
+        for ch, notes in by_ch.items():
+            for k, (f0, f1, _, ins, note, db) in enumerate(notes):
+                nxt = notes[k + 1][0] if k + 1 < len(notes) else end + 999
+                drum = note is None
+                patch, fall, rel = DRUMS[ins] if drum else (INSTRUMENTS[ins], None, 0)
+                m, c = MOD[ch], CAR[ch]
+                tl = self.level(ins, note, db + rel)
+                f, b = fnum(fall[0] if drum else hz(note) * (1.0015 if ch == SECOND else 1))
+                put(f0, 1, (0xB0 + ch, 0), (0x20 + m, patch[0]), (0x40 + m, patch[1]), (0x60 + m, patch[2]),
+                    (0x80 + m, patch[3]), (0xE0 + m, patch[4]), (0x20 + c, patch[5]), (0x40 + c, tl),
+                    (0x60 + c, patch[7]), (0x80 + c, patch[8]), (0xE0 + c, patch[9]), (0xC0 + ch, patch[10]),
+                    (0xA0 + ch, f & 255), (0xB0 + ch, 0x20 | b << 2 | f >> 8))
+                if drum:
+                    for j, fr in enumerate(fall[1:], 1):
+                        if f0 + j < nxt:
+                            f, b = fnum(fr)
+                            put(f0 + j, 1, (0xA0 + ch, f & 255), (0xB0 + ch, 0x20 | b << 2 | f >> 8))
+                # let go a frame early, or the next note has no attack
+                off = min(f1, nxt) - 1 if not drum else min(f0 + 24, nxt - 1)
+                if off > f0:
+                    put(off, 0, (0xB0 + ch, (b << 2 | f >> 8)))
+        return {f: [r for _, regs in sorted(w, key=lambda w: w[0]) for r in regs] for f, w in at.items()}
+
+    def vgm(self):
+        at = 0
+        for sec in self.song["sections"]:
+            at = self.section(sec, at)
+        end, loop_frame = self.frame(at), self.marks[self.song["loop"]]
+        data, have, loop, wait = bytearray(), {}, 0, 0
+
+        def flush():
+            nonlocal wait
+            while wait:
+                n = min(wait, 65535 // 735)
+                data.extend(b"\x62" if n == 1 else b"\x61" + struct.pack("<H", 735 * n))
+                wait -= n
+        writes = self.writes(end)
+        for frame in range(end):
+            if frame == loop_frame:
+                flush()
+                have, loop = {}, len(data)
+            for reg, val in ([(0x01, 0x20), (0xBD, 0)] if frame == loop_frame or not frame else []) + writes.get(frame, []):
+                # only what changes; but a key let go and pressed again is two writes
+                if have.get(reg) != val:
+                    flush()
+                    have[reg] = val
+                    data += bytes((0x5A, reg, val))
+            wait += 1
+        flush()
+        data.append(0x66)
+        head = bytearray(0x80)
+        head[:4] = b"Vgm "
+        for off, v in ((0x04, 0x80 + len(data) - 4), (0x08, 0x151), (0x18, end * 735), (0x1C, 0x80 + loop - 0x1C),
+                       (0x20, (end - loop_frame) * 735), (0x24, 60), (0x34, 0x80 - 0x34), (0x50, 3579545)):
+            struct.pack_into("<I", head, off, v)
+        return bytes(head + data), end, max(len(w) for w in writes.values())
+
+    def clashes(self):
+        """Long notes of a tune, a semitone from the chord under them: a wrong note, or meant?"""
+        out = []
+        at = 0
+        for s, sec in enumerate(self.song["sections"]):
+            ch = self.chords(sec, 0)
+            for part in ("lead", "second"):
+                if (sec.get(part) or "echo") in ("echo", "harmony"):
+                    continue
+                for i, n, d in tune(sec[part]):
+                    pcs = ch[i // self.bar][i % self.bar][1]
+                    if d >= 4 and n % 12 not in pcs and ((n - 1) % 12 in pcs or (n + 1) % 12 in pcs):
+                        out.append(f"{part} section {s} bar {i // self.bar + 1}: note {n % 12} for {d} over {pcs}")
+        return out
 
 
-def build_pirates():
-    # Urgent E Phrygian pirate ambush / planet storm, 148 BPM
-    patches = {
-        0: dict(mod_mult=3, mod_tl=12, mod_ar=15, mod_dr=8, mod_sl=3, mod_rr=8,
-                car_mult=1, car_tl=8, car_ar=15, car_dr=6, car_sl=2, car_rr=8, feedback=5, car_wave=1),
-        1: dict(mod_mult=2, mod_tl=18, mod_ar=15, mod_dr=8, mod_sl=4, mod_rr=8,
-                car_mult=1, car_tl=14, car_ar=15, car_dr=6, car_sl=4, car_rr=8, feedback=3),
-        2: dict(mod_mult=1, mod_tl=8, mod_ar=15, mod_dr=10, mod_sl=6, mod_rr=9,
-                car_mult=1, car_tl=6, car_ar=15, car_dr=8, car_sl=5, car_rr=9, feedback=5, car_wave=1),
-        3: dict(mod_mult=1, mod_tl=26, mod_ar=14, mod_dr=5, mod_sl=4, mod_rr=6,
-                car_mult=1, car_tl=20, car_ar=14, car_dr=5, car_sl=4, car_rr=6, feedback=2),
-        4: dict(mod_mult=4, mod_tl=20, mod_ar=15, mod_dr=11, mod_sl=9, mod_rr=10,
-                car_mult=1, car_tl=18, car_ar=15, car_dr=10, car_sl=8, car_rr=10, feedback=3),
-    }
-    bars = [
-        dict(
-            lead=s16("E5 - F5 - E5 - - B4 C5 - B4 - A4 - G4 -"),
-            harm=s16("B4 - C5 - B4 - - G4 A4 - G4 - F4 - E4 -"),
-            bass=s16("E2 E2 E2 F2 E2 E2 E2 G2 E2 E2 E2 F2 E2 D2 C2 B1"),
-            pad =s16("E3 - - - F3 - - - E3 - - - - - - -"),
-            arp =s16("E4 B4 F4 B4 E4 B4 G4 B4 E4 B4 F4 B4 E4 B4 D4 B4"),
-            drums=s16("K H K H S H K H K H K K S H S H"),
-        ),
-        dict(
-            lead=s16("F5 - - E5 D5 - C5 - B4 - C5 - D5 - F5 -"),
-            harm=s16("C5 - - B4 A4 - G4 - F4 - G4 - A4 - C5 -"),
-            bass=s16("F2 F2 F2 F2 G2 G2 G2 G2 F2 F2 F2 E2 D2 D2 C2 B1"),
-            pad =s16("F3 - - - G3 - - - F3 - - - D3 - - -"),
-            arp =s16("F4 C5 A4 C5 G4 D5 B4 D5 F4 C5 A4 C5 D4 A4 F4 A4"),
-            drums=s16("K H K H S H K H K K S H K S S S"),
-        ),
-    ]
-    return render_song(148, patches, bars)
-
-
-def build_planet():
-    # D Dorian plucked planetary exploration, 114 BPM
-    patches = {
-        0: dict(mod_mult=2, mod_tl=18, mod_ar=15, mod_dr=9, mod_sl=7, mod_rr=8,
-                car_mult=1, car_tl=10, car_ar=15, car_dr=8, car_sl=6, car_rr=8, feedback=2, sustain=0),
-        1: dict(mod_mult=3, mod_tl=24, mod_ar=15, mod_dr=9, mod_sl=7, mod_rr=8,
-                car_mult=1, car_tl=16, car_ar=15, car_dr=8, car_sl=6, car_rr=8, feedback=1, sustain=0),
-        2: dict(mod_mult=1, mod_tl=16, mod_ar=15, mod_dr=8, mod_sl=5, mod_rr=7,
-                car_mult=1, car_tl=9, car_ar=15, car_dr=6, car_sl=4, car_rr=7, feedback=2),
-        3: dict(mod_mult=1, mod_tl=30, mod_ar=10, mod_dr=4, mod_sl=3, mod_rr=4,
-                car_mult=1, car_tl=21, car_ar=10, car_dr=4, car_sl=3, car_rr=4, feedback=0),
-        4: dict(mod_mult=2, mod_tl=26, mod_ar=15, mod_dr=11, mod_sl=9, mod_rr=9,
-                car_mult=2, car_tl=20, car_ar=15, car_dr=10, car_sl=9, car_rr=9, feedback=1, sustain=0),
-    }
-    bars = [
-        dict(
-            lead=s16("D5 - F5 - A5 - G5 - F5 - E5 - D5 - C5 -"),
-            harm=s16("A4 - D5 - F5 - E5 - D5 - C5 - A4 - G4 -"),
-            bass=s16("D2 - - D3 - - A2 - D2 - - D3 - - C2 -"),
-            pad =s16("D3 - - - - - - - - - - - - - - -"),
-            arp =s16("D4 A4 F4 A4 D4 A4 F4 A4 D4 A4 F4 A4 C4 G4 E4 G4"),
-            drums=s16("K - H - - H S - K - H - K H S -"),
-        ),
-        dict(
-            lead=s16("B4 - D5 - G5 - F5 - E5 - - D5 C5 - A4 -"),
-            harm=s16("G4 - B4 - D5 - C5 - C5 - - A4 G4 - E4 -"),
-            bass=s16("G2 - - G3 - - D2 - C2 - - C3 - - G2 -"),
-            pad =s16("G3 - - - - - - - C3 - - - - - - -"),
-            arp =s16("G4 D5 B4 D5 G4 D5 B4 D5 C4 G4 E4 G4 C4 G4 E4 G4"),
-            drums=s16("K - H - - H S - K - H K - H S -"),
-        ),
-        dict(
-            lead=s16("D5 - E5 - F5 - A5 - B5 - A5 - G5 - F5 -"),
-            harm=s16("A4 - C5 - D5 - F5 - G5 - F5 - E5 - D5 -"),
-            bass=s16("D2 - - D3 - - F2 - G2 - - G3 - - D2 -"),
-            pad =s16("D3 - - - - - - - G3 - - - - - - -"),
-            arp =s16("D4 A4 F4 A4 D4 A4 F4 A4 G4 D5 B4 D5 G4 D5 B4 D5"),
-            drums=s16("K - H - - H S - K - H - K H S -"),
-        ),
-        dict(
-            lead=s16("E5 - - D5 C5 - B4 - A4 - - - D5 - - ."),
-            harm=s16("C5 - - A4 G4 - G4 - E4 - - - A4 - - ."),
-            bass=s16("A2 - - E2 - - G2 - A2 - - E2 - A2 C3 -"),
-            pad =s16("A2 - - - - - - - A2 - - - - - - -"),
-            arp =s16("A3 E4 C4 E4 A3 E4 C4 E4 A3 E4 C4 E4 G4 E4 C4 A3"),
-            drums=s16("K - H - - H S - K - H - S - H S"),
-        ),
-    ]
-    return render_song(114, patches, bars)
+def read_levels():
+    levels = json.loads(LEVELS.read_text())
+    for name, patch in [*INSTRUMENTS.items()] + [(k, v[0] + v[1]) for k, v in DRUMS.items()]:
+        if levels.get(name, {}).get("crc") != crc(patch):
+            sys.exit(f"{name} has changed since it was measured: run tools/hear_music.py --measure")
+    return levels
 
 
 def main():
-    out = ROOT / "music"
-    out.mkdir(exist_ok=True)
-    tracks = {
-        "Title.vgm": build_title(),
-        "Map.vgm": build_map(),
-        "Space.vgm": build_space(),
-        "Pirates.vgm": build_pirates(),
-        "Planet.vgm": build_planet(),
-    }
-    for name, data in tracks.items():
-        (out / name).write_bytes(data)
-        print(f"Wrote music/{name} ({len(data)} bytes)")
+    levels = read_levels()
+    for name in sys.argv[1:] or SONGS:
+        a = Arranger(name, SONGS[name], levels)
+        data, end, most = a.vgm()
+        (ROOT / "music" / f"{name}.vgm").write_bytes(data)
+        print(f"music/{name}.vgm: {end / 60:.0f} s, {len(data)} bytes, at most {most} notes' writes in a frame")
+        for c in a.clashes():
+            print("   ", c)
 
 
 if __name__ == "__main__":

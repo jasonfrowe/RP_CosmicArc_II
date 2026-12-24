@@ -1,7 +1,6 @@
 # A save that can't be written says so, on the map and in port.
 save voyages_1x.sav
 run 20
-tap s 5
 tap z 20
 tap z 25
 poke voy.sector 0

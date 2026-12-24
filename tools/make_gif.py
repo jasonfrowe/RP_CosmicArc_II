@@ -61,7 +61,6 @@ def main():
         lines = [
             "run 15",
             "press s", "run 2", "release s", "run 4",
-            "press s", "run 2", "release s", "run 4",
             "press z", "run 2", "release z",
             "run 130",  # let Ark arrive and asteroids enter
             "poke s_wave 4", "poke s_raiders_left 5", "poke s_guns_left 2", "poke s_pirate_tm 1 0",  # as on wave 4
@@ -93,7 +92,6 @@ def main():
         print("Capturing Scene 3: Planetary Extraction...")
         lines = [
             "run 15",
-            "press s", "run 2", "release s", "run 3",
             "press s", "run 2", "release s", "run 3",
             "press s", "run 2", "release s", "run 3",
             "press z", "run 2", "release z",

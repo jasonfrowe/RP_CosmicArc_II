@@ -48,7 +48,10 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
   only when it's another. A story picture takes its place. The star chart's map is in it too, where a planet has its ground's.
 - The Ark is one frame of 64 colours, drawn by `ark_place()` (video.c), which runs her lights by the palette.
 - `music_update()` catches up after a slow frame, by 8 frames at most.
-- Music has all nine channels of the OPL2 (the tracks use 0-5). `sfx_play(id, priority)`: effects are on the PSG, in four
+- Music has all nine channels of the OPL2. The songs are `tools/songs.py`, arranged by `gen_music.py`. An FM patch's volume register says
+  little of how loud it sounds, so instruments are measured (`music_levels.json`) and `MIX` is in dB as heard: after changing one, run
+  `hear_music.py --measure` (numpy, and Furnace's Nuked OPL2), then `hear_music.py` for each part's level.
+- `sfx_play(id, priority)`: effects are on the PSG, in four
   lanes (`gen/sfx_ids.h`), and the big moments are samples on the PCM device, one at a time. As in MegaGammaForce.
 - `music/pcm/*.wav` may be edited or replaced by the user: `gen_sfx.py` keeps those there unless given `--pcm`.
 

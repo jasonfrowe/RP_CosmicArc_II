@@ -466,7 +466,8 @@ __attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, ui
     hud_top_clear();
     hud_bot_clear();
     planet_hud_draw();
-    music_play("ROM:Planet.vgm");
+    /* RUBRA, UMBRA and TOXIS are no place to linger */
+    music_play((p_world & 1u) ? "ROM:Harsh.vgm" : "ROM:Planet.vgm");
 }
 
 /* ------------------------------------------------------------------ */

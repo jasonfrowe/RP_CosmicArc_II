@@ -38,10 +38,10 @@ DOCS = ("run 20\nshot \"{out}/m1_title.png\"\n"
         + tap("e") + "shot \"{out}/m4_achieve.png\"\n")
 # The practice modes, from the title: wave 4's battle, and a planet
 QUICK = "run 20\npoke title_sel {}\n" + tap("z", 0)
-DOCS_SPACE = (QUICK.format(2) + "run 160\npoke s_wave 4\npoke s_raiders_left 2\npoke s_guns_left 2\npoke s_pirate_tm 1 0\n"
+DOCS_SPACE = (QUICK.format(1) + "run 160\npoke s_wave 4\npoke s_raiders_left 2\npoke s_guns_left 2\npoke s_pirate_tm 1 0\n"
               + "press a\npress z\nrun 150\nrelease a\npress x\nrun 2\nrelease x\npress d\nrun 40\nrelease d\nrun 6\nshot \"{{out}}/m2_fighter.png\"\nrelease z\npress x\nrun 2\nrelease x\n"
               + "run 215\npress z\npress w\nrun 25\nshot \"{{out}}/m2_space.png\"\nrelease z\n").replace("{{", "{").replace("}}", "}")
-DOCS_PLANET = QUICK.format(3) + "run 75\npress s\nrun 35\nrelease s\npress d\nrun 45\nrelease d\npress z\nrun 12\nshot \"{out}/m3_planet.png\"\n"
+DOCS_PLANET = QUICK.format(2) + "run 75\npress s\nrun 35\nrelease s\npress d\nrun 45\nrelease d\npress z\nrun 12\nshot \"{out}/m3_planet.png\"\n"
 
 
 def main():

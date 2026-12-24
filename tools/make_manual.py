@@ -232,10 +232,9 @@ def capture_shots():
             seed=42,
         )
 
-    # Deep Space Combat (Quick Deep Space = 3rd item on Title)
+    # Deep Space Combat (Quick Deep Space = 2nd item on Title)
     run_emu(
         f'run 20\n'
-        f'press s\nrun 2\nrelease s\nrun 5\n'
         f'press s\nrun 2\nrelease s\nrun 5\n'
         f'press z\nrun 2\nrelease z\n'
         f'run 170\n'
@@ -249,10 +248,9 @@ def capture_shots():
         seed=77,
     )
 
-    # Planetary Extraction (Quick Planet Run = 4th item on Title)
+    # Planetary Extraction (Quick Planet Run = 3rd item on Title)
     run_emu(
         f'run 20\n'
-        f'press s\nrun 2\nrelease s\nrun 4\n'
         f'press s\nrun 2\nrelease s\nrun 4\n'
         f'press s\nrun 2\nrelease s\nrun 4\n'
         f'press z\nrun 2\nrelease z\n'

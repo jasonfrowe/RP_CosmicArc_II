@@ -2,8 +2,7 @@
 save voyages_1x.sav
 run 20
 expect g_mode 0
-moves player 40 40
-tap s 5
+moves player+273 2 40
 tap z 20
 tap z 25
 expect g_mode 1
@@ -66,8 +65,8 @@ tap s 5
 tap z 25
 expect g_mode 0
 shot "{out}/title.png"
-moves player 40 40
-# the cursor is still on CONTINUE
+moves player+273 2 40
+# and into the voyage again
 tap z 20
 shot "{out}/slots.png"
 tap z 25

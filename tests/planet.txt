@@ -15,7 +15,7 @@ press z
 run 60
 shot "{out}/beam.png"
 release z
-moves player 40 40
+moves player+273 2 40
 # the Ark lost over a planet: another overlay's escape pod
 poke p_timer 2 0
 poke p_state 4

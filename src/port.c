@@ -327,6 +327,7 @@ static void port_draw(void)
 static void show_scene(uint8_t scene)
 {
     pt_scene = scene;
+    music_play(scene == SCENE_LAMP ? "ROM:Title.vgm" : "ROM:Story.vgm");
     scene_enter(scene);
 }
 
@@ -367,7 +368,7 @@ static void after_scene(void)
         /* fall through */
     default:
         show_port(TAB_TRADE);
-        music_play("ROM:Map.vgm");
+        music_play("ROM:Port.vgm");
         break;
     }
 }
@@ -415,12 +416,11 @@ __attribute__((noinline)) void port_enter(void)
     save_now();
 
     if (!news && story_home()) {
-        music_play("ROM:Title.vgm");
         show_scene(SCENE_LAMP);
         return;
     }
     show_port(news ? TAB_TALK : TAB_TRADE);
-    music_play("ROM:Map.vgm");
+    music_play("ROM:Port.vgm");
 }
 
 __attribute__((noinline)) bool port_update(void)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OLD_SIZE, HEAD = 219, 10
-LOAD = "run 20\ntap s 5\ntap z 20\n"                           # the title to CONTINUE's slots
+LOAD = "run 20\ntap z 20\n"                                    # the title to its slots
 PICK = ["tap z 25\n", "tap s 5\ntap z 25\n", "tap s 5\ntap s 5\ntap z 25\n"]  # each slot there
 MAP, TITLE = 1, 0
 EMPTY, OK, DAMAGED, NEWER = range(4)
@@ -96,7 +96,8 @@ def old_voyages(rom, out):
                 bad.append(f"slot {slot + 1}: not converted")
             if Sav(sav).read(f"CA2_S{slot}  NEW") is not None:
                 bad.append(f"slot {slot + 1}: the new file is still there")
-    b, _ = play(LOAD + PICK[2] + f"expect g_mode {TITLE}\n", rom, out, sav)
+    # the erased one is a slot for a new voyage
+    b, _ = play(LOAD + PICK[2] + "expect g_mode 2\nexpect voy.stardate 1 0\n", rom, out, sav)
     return bad + b
 
 

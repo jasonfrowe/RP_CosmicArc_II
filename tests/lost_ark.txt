@@ -1,7 +1,6 @@
 # On a voyage, from the map to a planet, an encounter, the pod and home, saved.
 save voyages_1x.sav
 run 20
-tap s 5
 tap z 20
 tap z 25
 expect g_mode 1

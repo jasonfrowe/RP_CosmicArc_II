@@ -1274,6 +1274,7 @@ __attribute__((noinline)) bool escape_update(void)
     }
 
     if (esc_timer == 60) {
+        music_play("ROM:Lost.vgm");
         msg_center(0, "THE ARK WAS LOST!", C_RED);
         msg_center(1, "ESCAPE POD REACHED SECTOR 1", C_GOLD);
         msg_center(3, "PRESS FIRE FOR A NEW ARK", C_WHITE);

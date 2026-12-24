@@ -45,7 +45,7 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
 > A and B done 2026-12-23, by the 7800's rules, with tests (`tests/rules.py`, `planet_clear.txt`). As built: new voyages
 > get the 7800's ports, planets, nebulae and relic from a new generator (`GX_GEN_2`), 1.0's voyages keep theirs; 2 crates
 > a planet, and the beam lifts one even with full holds, or a planet couldn't be cleared; every galaxy, old ones too, has a
-> SKITTER planet (`g_gx.blink`). NEW VOYAGE asks before it replaces a voyage.
+> SKITTER planet (`g_gx.blink`). VOYAGES has one list of slots: a saved one goes on, an empty one starts anew, X erases (it asks).
 >
 > Not in this list, but done too: a planet has 2-4 creatures out, never more than are left (all of them, before).
 

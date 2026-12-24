@@ -1,6 +1,6 @@
 # Effects on the PSG, and a sample on the PCM device, over the music: none stops another.
 run 60
-moves player 40 40
+moves player+273 2 40
 # a laser on the first lane, a sample over it
 poke want 0
 poke want_priority 5
@@ -10,11 +10,11 @@ run 2
 expect lane_priority 5
 expect pcm_priority 5
 moves pcm_left 2 5
-moves player 40 40
+moves player+273 2 40
 # the laser's over, the sample goes on, then ends too
 run 30
 expect lane_priority 0
 expect pcm_priority 5
 run 170
 expect pcm_priority 0
-moves player 40 40
+moves player+273 2 40

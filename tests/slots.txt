@@ -1,0 +1,43 @@
+# One list of voyages: a saved one goes on, X erases it once A says yes, and an empty slot starts a new one.
+save voyages_1x.sav
+run 20
+tap z 20
+expect slot_info 1
+shot "{out}/slots.png"
+# erase it? B: no
+tap c 10
+expect slot_ask 1
+shot "{out}/ask.png"
+tap x 10
+expect slot_ask 0
+expect slot_info 1
+expect g_mode 0
+# A goes on with it, at its own stardate
+tap z 25
+expect g_mode 1
+expect voy.stardate 2 0
+# back at the title, the cursor's on the last one played
+tap p 5
+tap s 5
+tap z 25
+tap z 15
+tap s 5
+tap z 25
+expect g_mode 1
+expect g_save_slot 1
+tap p 5
+tap s 5
+tap z 25
+tap z 15
+expect slot_sel 1
+tap w 5
+# erased, then new
+tap c 10
+tap z 10
+expect slot_info 0
+expect g_mode 0
+tap z 25
+expect g_mode 2
+expect voy.stardate 1 0
+expect voy.credits 0xF4 1 0 0
+expect save_failed 0

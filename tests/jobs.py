@@ -192,7 +192,7 @@ def jobs(rom, out):
         "receiver": dock(p[QUILL], job(PARCEL, OMA, 60, 9, 100, p[QUILL], 2), "voy.stardate 40 0") + stands(oma=10, quill=9),
         # one given up that leaves them POOR: they ask for amends at once
         "poor": dock(p[QUILL], job(SPEC, QUILL, 60, 9, 100, p[QUILL], 0, (0, 0, 1, 1, 0)), "voy.stardate 40 0", "voy.stand+2 5")
-        + TO_TALK + "tap z 5\ntap z 5\n" + stands(quill=3) + "tap z 5\nexpect level 0\nmoves player 40 40\ndump offer 14\nexpect offer+1 2\n"
+        + TO_TALK + "tap z 5\ntap z 5\n" + stands(quill=3) + "tap z 5\nexpect level 0\nmoves player+273 2 40\ndump offer 14\nexpect offer+1 2\n"
         + "shot \"{out}/poor.png\"\n",
         "given_up": dock(p[OMA], job(SPEC, WREN, 60, 9, 100, p[WREN], 0, (0, 0, 1, 1, 0)), "voy.stardate 40 0") + TO_TALK
         + "tap z 5\nexpect voy.job 1\nshot \"{out}/sure.png\"\ntap z 5\nexpect voy.job 0\n" + stands(wren=6) + "expect voy.shut 0 4\n",

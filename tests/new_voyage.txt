@@ -24,7 +24,6 @@ tap p 5
 tap s 5
 tap z 25
 expect g_mode 0
-tap s 5
 tap z 20
 expect slot_info 1 1 2 0
 tap z 25

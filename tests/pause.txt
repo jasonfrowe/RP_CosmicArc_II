@@ -1,7 +1,6 @@
 # START pauses in a voyage and in the practice modes: all stands still, and it goes on or back to the title.
 run 20
 tap s 5
-tap s 5
 tap z 60
 expect g_mode 4
 run 200
@@ -24,7 +23,7 @@ tap z 25
 expect g_mode 0
 expect paused 0
 # a planet
-poke title_sel 3
+poke title_sel 2
 tap z 90
 expect g_mode 5
 tap p 10
@@ -68,8 +67,6 @@ tap p 5
 tap s 5
 tap z 25
 expect g_mode 0
-tap s 5
-poke title_sel 1
 tap z 15
 tap z 25
 expect g_mode 1

@@ -109,7 +109,7 @@ rp6502_asset(RP_CosmicArc_II story.bin ${CMAKE_CURRENT_BINARY_DIR}/story.bin)
 rp6502_asset(RP_CosmicArc_II scenes.bin ${CMAKE_CURRENT_BINARY_DIR}/scenes.bin)
 
 # Streamed OPL2 VGM Music Tracks
-foreach(track Title Map Space Pirates Planet)
+foreach(track Title Map Port Story Space Pirates Planet Harsh Lost)
     rp6502_asset(RP_CosmicArc_II ${track}.vgm music/${track}.vgm)
 endforeach()
 

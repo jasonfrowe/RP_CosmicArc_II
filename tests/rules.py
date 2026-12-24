@@ -241,7 +241,7 @@ def gunships(rom, out):
     bad, seen = [], 0
     for wait in (60, 67, 75, 83):
         shots = "dump pirates 78\nrun 15\n" * 26
-        b, d = play(f"run 20\ntap s 5\ntap s 5\ntap z {wait}\nexpect g_mode {SPACE}\nrun 90\npoke voy.energy 100\n"
+        b, d = play(f"run 20\ntap s 5\ntap z {wait}\nexpect g_mode {SPACE}\nrun 90\npoke voy.energy 100\n"
                     "poke s_raiders_left 0\npoke s_guns_left 1\npoke s_pirate_tm 0 0\npoke s_rocks_left 0\nrun 3\n" + shots,
                     rom, out, out / "p.sav")
         bad += b
@@ -260,7 +260,7 @@ def gunships(rom, out):
 
 
 # In a battle of QUICK DEEP SPACE, with nothing in it and nothing to come
-BATTLE = (f"run 20\ntap s 5\ntap s 5\ntap z 60\nexpect g_mode {SPACE}\nrun 90\nexpect s_state 2\npoke voy.energy 100\n"
+BATTLE = (f"run 20\ntap s 5\ntap z 60\nexpect g_mode {SPACE}\nrun 90\nexpect s_state 2\npoke voy.energy 100\n"
           "poke s_raiders_left 0\npoke s_guns_left 0\npoke s_rocks_left 5\npoke s_rock_tm 255\n")
 
 

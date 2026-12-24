@@ -21,6 +21,8 @@
   tried the first of it on hardware (before the new ships): much nicer, and no slowdowns.
 - Also on `polish`: a pause (START) with QUIT TO TITLE, instead of B on the map; a bomber of its own shape and colours; a new tractor
   beam, light from the Ark's bay for the ladder, and a bubble for what the shuttle carries.
+- Also on `polish`: new music, nine tunes (Port, Story, Harsh for RUBRA/UMBRA/TOXIS, and Lost are new) from `tools/songs.py`. It was made by
+  numbers, never heard by its maker: the user's ear has the last word. The title has one VOYAGES item instead of NEW and CONTINUE.
 - The user hasn't advertised 2.0, and will say when to make a 2.0.1.
 - Room: 21.5K free above a 1 KB stack. Resident 24.4K, slot 17.9K, set by the starport (D), which has the story too.
 - Tests: `tests/run.py`, 39, all passing in the emulator.
