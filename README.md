@@ -5,7 +5,9 @@ preset: llvm-mos/Release
 publish: RP_CosmicArc_II.zip
 frames: 60
 -->
-[![RP_CosmicArc_II](https://jasonfrowe.github.io/RP_CosmicArc_II/RP_CosmicArc_II/screenshot.png)](https://jasonfrowe.github.io/RP_CosmicArc_II/RP_CosmicArc_II/)
+[![Cosmic Arc II: a battle, a catch on a planet, and the story](docs/cosmic_arc_ii_showcase.gif)](https://jasonfrowe.github.io/RP_CosmicArc_II/RP_CosmicArc_II/)
+
+▶ **[Play it in your browser](https://jasonfrowe.github.io/RP_CosmicArc_II/RP_CosmicArc_II/)**
 
 A full port of **Cosmic Arc II** (originally built for the Atari 7800 + AstroCart) to the **Picocomputer RP6502**, taking advantage of the RP6502's 8 MHz 65C02 CPU, 320×240 3-plane 4bpp VGA graphics, hardware tilemap scrolling, Yamaha OPL2 FM audio, USB keyboard/gamepad input, and `SAVE:` filesystem persistence.
 
