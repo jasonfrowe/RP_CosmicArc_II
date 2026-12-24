@@ -1,0 +1,76 @@
+# START pauses in a voyage and in the practice modes: all stands still, and it goes on or back to the title.
+run 20
+tap s 5
+tap s 5
+tap z 60
+expect g_mode 4
+run 200
+tap p 10
+expect paused 1
+shot "{out}/space.png"
+poke s_pirate_tm 77 0
+run 60
+expect s_pirate_tm 77 0
+# B goes on, and so does START
+tap x 10
+expect paused 0
+expect ft_st 0
+tap p 5
+tap p 5
+expect paused 0
+tap p 5
+tap s 5
+tap z 25
+expect g_mode 0
+expect paused 0
+# a planet
+poke title_sel 3
+tap z 90
+expect g_mode 5
+tap p 10
+shot "{out}/planet.png"
+tap z 10
+expect paused 0
+expect g_mode 5
+tap p 5
+tap w 5
+tap z 25
+expect g_mode 0
+# a voyage: not over the opening's pictures, where START goes on
+poke title_sel 0
+tap z 15
+tap z 25
+expect g_mode 2
+tap p 10
+expect paused 0
+tap x 25
+tap x 25
+expect g_mode 2
+tap p 10
+expect paused 1
+shot "{out}/port.png"
+tap z 10
+shot "{out}/port_after.png"
+tap x 25
+expect g_mode 1
+# B does nothing on the map's first page
+tap x 10
+expect g_mode 1
+tap e 15
+tap p 10
+shot "{out}/chart.png"
+tap x 5
+expect paused 0
+expect mv_mode 1
+# quit from the map: the voyage is saved, and there to go on with
+poke voy.credits 0x39 0x05 0 0
+tap p 5
+tap s 5
+tap z 25
+expect g_mode 0
+tap s 5
+poke title_sel 1
+tap z 15
+tap z 25
+expect g_mode 1
+expect voy.credits 0x39 0x05 0 0

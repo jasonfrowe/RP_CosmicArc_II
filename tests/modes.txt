@@ -58,7 +58,11 @@ shot "{out}/bank.png"
 tap x 25
 expect g_mode 1
 # back to the title, and in again: the upgrade was saved
+tap x 10
+expect g_mode 1
 tap p 5
+expect paused 1
+tap s 5
 tap z 25
 expect g_mode 0
 shot "{out}/title.png"

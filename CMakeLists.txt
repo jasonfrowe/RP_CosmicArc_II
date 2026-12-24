@@ -40,7 +40,8 @@ arc_sheet(shots         8  8 XRAM_IMG_SHOTS)
 arc_sheet(boom         16 16 XRAM_IMG_BOOM)
 arc_sheet(creatures    12 12 XRAM_IMG_CREATURES)
 arc_sheet(cargo        12 12 XRAM_IMG_CARGO)
-arc_sheet(beam         16 16 XRAM_IMG_BEAM)
+arc_sheet(beam         20 16 XRAM_IMG_BEAM)
+arc_sheet(hold         16 20 XRAM_IMG_HOLD)
 arc_sheet(gun          12  8 XRAM_IMG_GUN)
 arc_sheet(pulse        32  4 XRAM_IMG_PULSE)
 arc_sheet(tunnel       24 16 XRAM_IMG_TUNNEL)
@@ -152,6 +153,7 @@ target_sources(RP_CosmicArc_II PRIVATE
     src/music.c
     src/opl.c
     src/overlay.c
+    src/pause.c
     src/people.c
     src/planet.c
     src/port.c

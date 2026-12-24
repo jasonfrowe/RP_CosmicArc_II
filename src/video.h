@@ -49,6 +49,10 @@ void txt_put(uint8_t col, uint8_t row, uint8_t ch, uint8_t fg, uint8_t bg);
 void txt_str(uint8_t col, uint8_t row, const char *s, uint8_t fg, uint8_t bg);
 void txt_center(uint8_t row, const char *s, uint8_t fg, uint8_t bg);
 void txt_num(uint8_t col, uint8_t row, uint32_t val, uint8_t width, uint8_t fg, uint8_t bg);
+/* For the pause (pause.c), which may be over either: keep what's there, or put it back */
+void txt_keep(uint8_t x, uint8_t y, uint8_t w, uint8_t h, bool back);
+void msg_keep(bool back);
+vid_mode_t video_mode(void); /* what's on the screen */
 void txt_box(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t fg, uint8_t bg);
 
 /* Custom 4bpp HUD Tile IDs (matching tools/gen_art.py make_hud_tiles) */
@@ -121,6 +125,7 @@ void hud_bot_bar(uint8_t col, uint8_t row, uint8_t cells, uint8_t val, uint8_t m
 
 /* Center message overlay (4 rows at MSG_Y) */
 void msg_clear(void);
+void msg_choice(uint8_t row, const char *s, uint8_t fg, bool arrows);
 void msg_center(uint8_t row, const char *s, uint8_t fg);
 void msg_flash(const char *s, uint8_t fg, uint8_t frames);
 void msg_tick(void);

@@ -119,6 +119,7 @@ static void title_draw_menu(void)
             title_draw_item(i);
         txt_center(24, T("D-PAD/WASD: MOVE    A/Z: FIRE/SELECT"), C_GREY, C_TRANS);
         txt_center(25, T("B/X/ESC: FIGHTER/BACK   L1/R1(Q/E): TABS"), C_GREY, C_TRANS);
+        txt_center(26, T("START/P: PAUSE"), C_GREY, C_TRANS);
         txt_center(28, T("PICOCOMPUTER 6502  -  OPL2 FM AUDIO"), C_TEAL, C_TRANS);
     } else {
         txt_center(15, slot_mode == 1 ? T("SELECT SLOT FOR NEW VOYAGE") : T("SELECT VOYAGE TO CONTINUE"),

@@ -204,7 +204,7 @@ def no_scramble(rom, out):
     from run import play
     bad, base = converted(rom, out)
     # sector 6 is made VERDA: its colours and the end of its ground, in the sixth of the backdrops
-    back = (Path(rom).parent.parent / "backdrops.bin").read_bytes()[5 * 39936:]
+    back = (Path(rom).parent.parent / "backdrops.bin").read_bytes()[5 * 39424:]
     want = (4, back[8:24], back[1728:1760])
     look = "run 1\ndump shown 1\ndump xram:XRAM_BACK_PAL+8 16\ndump xram:XRAM_MAP_GROUND+800 32\n"
     b, d = play(LOAD + PICK[0] + "poke voy.sector 5\npoke g_gx+133 2\npoke voy.planet_miss+5 0\ntap e 15\nexpect mv_mode 1\n"

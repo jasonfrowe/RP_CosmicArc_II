@@ -78,6 +78,8 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
   `galaxies_2.json` 2.0's.
 
 ## Conventions
+- START pauses (`pause.c`, resident, called by main.c's loop, so a mode never sees it but in the title, a story picture and the escape pod's end).
+  Quitting is only there: B never leaves the game.
 - Gamepad first: A, B, X, L1, R1, START. Text screens are 40 x 30 characters.
 - `src/gen/`, `images/` and `music/` come from `tools/gen_*.py`; look for hand edits before running one again
   (`gen_backdrops.py` needs numpy and Pillow; the build needs neither).

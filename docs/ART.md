@@ -23,7 +23,7 @@ Save over the file of the same name and rebuild. The build says what's wrong if 
 |---|---|---|---|
 | Files | `images/space/`: `title`, and the regions `safe`, `core`, `rim`, `outer` | `images/worlds/0_verda_sky.png` ... `5_toxis_sky.png` | `..._ground.png` |
 | Size | **320 x 240** | **512 x 208**; its sides meet | **256 x 208**; its sides meet |
-| Different tiles | **149**, of 16 x 16 | **117**, of 16 x 16 | **128**, of 8 x 8 |
+| Different tiles | **147**, of 16 x 16 | **115**, of 16 x 16 | **128**, of 8 x 8 |
 | Colours | up to **251** | up to **251**, sky and ground together | |
 | See-through | no | no | yes: the sky shows |
 

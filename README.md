@@ -46,7 +46,7 @@ A full port of **Cosmic Arc II** (originally built for the Atari 7800 + AstroCar
 | Back / Undock / Fighter / Drop Cargo | `B` | `X`, `Esc`, or `Backspace` |
 | Secondary (Keep Specimen / Erase Slot) | `X` / `Y` | `C` or `K` |
 | Previous / Next Page or Tab | `L1` / `R1` | `Q` / `E` (or `[` / `]` / `Tab`) |
-| Return to Title (from Sector) | `START` | `P` |
+| Pause, and Quit to Title | `START` | `P` |
 
 ## Building & Running
 

@@ -6,6 +6,7 @@
 #include "galaxy.h"
 #include "game.h"
 #include "input.h"
+#include "pause.h"
 #include "math_fixed.h"
 #include "music.h"
 #include "planet.h"
@@ -146,6 +147,37 @@ static void enter_map(uint8_t tab)
     map_enter_tab(tab);
 }
 
+/* START pauses, but at the title, and where it only means go on: a picture of the story's, the
+ * escape pod's end */
+static bool paused;
+
+static bool start_pauses(void)
+{
+    return (in_pressed & IN_START) && g_mode != GM_TITLE && g_mode != GM_ESCAPEPOD
+        && video_mode() != VID_MODE_PICTURE && video_mode() != VID_MODE_NONE;
+}
+
+static void pause_open(void)
+{
+    bool action = g_mode == GM_SPACE || g_mode == GM_PLANET;
+    paused = true;
+    pause_enter(action, quick_run ? "" : action ? "QUITTING LOSES THIS TRIP" : "QUITTING SAVES THE GAME");
+}
+
+static void pause_step(void)
+{
+    pause_action_t act = pause_update();
+    if (act == PAUSE_STAY)
+        return;
+    paused = false;
+    if (act == PAUSE_QUIT) {
+        /* A battle or a planet isn't kept: it's as it was at the last save, before it */
+        if (!quick_run && g_mode != GM_SPACE && g_mode != GM_PLANET)
+            save_write(g_save_slot);
+        enter_title();
+    }
+}
+
 static void enter_space(uint8_t wave, bool quick)
 {
     set_mode(GM_SPACE);
@@ -180,6 +212,14 @@ int main(void)
         music_update(frames);
         sfx_update();
         input_update();
+        if (paused) {
+            pause_step();
+            continue;
+        }
+        if (start_pauses()) {
+            pause_open();
+            continue;
+        }
         g_frame++;
         msg_tick();
 

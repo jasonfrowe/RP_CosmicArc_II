@@ -27,7 +27,6 @@ static uint8_t mv_nitems = 0;
 static uint8_t mv_items[12]; /* 0..63=warp to sec, 0x80=land, 0x81=dock, 0x82=save */
 static uint8_t mv_item_dir[12];
 static uint8_t chart_cx = 5, chart_cy = 3;
-static bool mv_confirm_exit = false;
 
 static void galaxy_step_turn(void)
 {
@@ -239,11 +238,7 @@ static void draw_job_line(void)
 static void draw_sector_footer(void)
 {
     txt_fill(0, 29, 40, C_TRANS);
-    if (mv_confirm_exit) {
-        txt_center(29, T("EXIT TO TITLE?  [A] YES   [B] NO"), C_GOLD, C_FRAME);
-    } else {
-        txt_center(29, T("A:SELECT   L1/R1:PAGES   B/START:TITLE"), C_DIM, C_TRANS);
-    }
+    txt_center(29, T("A:SELECT   L1/R1:PAGES   START:MENU"), C_DIM, C_TRANS);
 }
 
 static void draw_sector_view(void)
@@ -581,7 +576,6 @@ static map_action_t perform_warp(uint8_t dest)
 __attribute__((noinline)) void map_enter_tab(uint8_t tab)
 {
     mv_mode = tab;
-    mv_confirm_exit = false;
     galaxy_visit(g_voy.sector);
     find_skitters();
     chart_cx = g_gx.cell[g_voy.sector] & 0x0Fu;
@@ -609,19 +603,6 @@ __attribute__((noinline)) map_action_t map_update(void)
     video_twinkle_stars(g_frame);
 
     if (mv_mode == MV_SECTOR) {
-        if (mv_confirm_exit) {
-            if (in_pressed & IN_A) {
-                mv_confirm_exit = false;
-                save_write(g_save_slot);
-                sfx_play(SFX_BLIP, SFX_PRI_LOW);
-                return MAP_GO_TITLE;
-            } else if (in_pressed & (IN_B | IN_START)) {
-                mv_confirm_exit = false;
-                sfx_play(SFX_BLIP, SFX_PRI_LOW);
-                draw_sector_footer();
-            }
-            return MAP_STAY;
-        }
         if (in_pressed & IN_UP) {
             uint8_t old = mv_sel;
             mv_sel = (mv_sel == 0) ? (uint8_t)(mv_nitems - 1) : (uint8_t)(mv_sel - 1);
@@ -645,10 +626,6 @@ __attribute__((noinline)) map_action_t map_update(void)
             map_say = SAY_NOTHING;
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
             return MAP_GO_ACHIEVE;
-        } else if (in_pressed & (IN_B | IN_START)) {
-            mv_confirm_exit = true;
-            sfx_play(SFX_BLIP, SFX_PRI_LOW);
-            draw_sector_footer();
         } else if (in_pressed & IN_A) {
             g_pending_ach = 0xFFu;
             map_say = SAY_NOTHING;

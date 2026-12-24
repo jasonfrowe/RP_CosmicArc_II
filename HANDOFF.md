@@ -19,9 +19,11 @@
   like the story pictures', a saucer for the fighter and shuttle, and rocks that tumble, all rendered by `gen_art.py`; painted backdrops for space, each region and
   each world; the title's name drawn, not typed. XRAM is full. The user has
   tried the first of it on hardware (before the new ships): much nicer, and no slowdowns.
+- Also on `polish`: a pause (START) with QUIT TO TITLE, instead of B on the map; a bomber of its own shape and colours; a new tractor
+  beam, light from the Ark's bay for the ladder, and a bubble for what the shuttle carries.
 - The user hasn't advertised 2.0, and will say when to make a 2.0.1.
-- Room: 23.6K free above a 1 KB stack. Resident 22.7K, slot 17.4K, set by the starport (D), which has the story too.
-- Tests: `tests/run.py`, 38, all passing in the emulator.
+- Room: 21.5K free above a 1 KB stack. Resident 24.4K, slot 17.9K, set by the starport (D), which has the story too.
+- Tests: `tests/run.py`, 39, all passing in the emulator.
 
 ## The user has decided
 - The rules follow the 7800's, so 2 crates a planet. NEW VOYAGE asks before replacing a voyage.

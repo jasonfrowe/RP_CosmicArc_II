@@ -227,7 +227,7 @@ typedef struct {
 #define PIC_BYTES (PIC_W * PIC_H)
 
 /* As tools/backdrops.py packs them in ROM:backdrops.bin: the title's, the four regions', the six worlds' */
-#define BACKDROP_BYTES 39936u
+#define BACKDROP_BYTES 39424u
 
 typedef struct {
     palette256_t pal;
@@ -299,6 +299,7 @@ typedef struct {
     uint8_t img_creatures[CREATURES_TOTAL_BYTES];
     uint8_t img_cargo[CARGO_TOTAL_BYTES];
     uint8_t img_beam[BEAM_TOTAL_BYTES];
+    uint8_t img_hold[HOLD_TOTAL_BYTES];
     uint8_t img_gun[GUN_TOTAL_BYTES];
     uint8_t img_pulse[PULSE_TOTAL_BYTES];
     uint8_t img_tunnel[TUNNEL_TOTAL_BYTES];
@@ -360,6 +361,7 @@ _Static_assert((XRAM_OPL & 0xFF) == 0, "OPL2 must be on a page boundary");
 #define XRAM_IMG_CREATURES  offsetof(xram_layout_t, img_creatures)
 #define XRAM_IMG_CARGO      offsetof(xram_layout_t, img_cargo)
 #define XRAM_IMG_BEAM       offsetof(xram_layout_t, img_beam)
+#define XRAM_IMG_HOLD       offsetof(xram_layout_t, img_hold)
 #define XRAM_IMG_GUN        offsetof(xram_layout_t, img_gun)
 #define XRAM_IMG_PULSE      offsetof(xram_layout_t, img_pulse)
 #define XRAM_IMG_TUNNEL     offsetof(xram_layout_t, img_tunnel)

@@ -1051,7 +1051,7 @@ static void update_spawner(void)
 /* ------------------------------------------------------------------ */
 
 /* A ship's 16 headings (0 = right, clockwise) from the sheet's 5 frames, right to up, and flips */
-static void place_pirate(uint8_t idx, const pirate_t *p, uint16_t img, uint8_t w, uint16_t bytes)
+static void place_pirate(uint8_t idx, const pirate_t *p, uint16_t img, uint8_t w, uint16_t bytes, uint8_t pal)
 {
     uint8_t d = (uint8_t)(((p->ang + 8u) >> 4) & 15u);
     uint8_t opt = MODE5_4BPP;
@@ -1060,7 +1060,7 @@ static void place_pirate(uint8_t idx, const pirate_t *p, uint16_t img, uint8_t w
     uint8_t f = d & 7u;
     if (f > 4) f = (uint8_t)(8u - f);
     if (d == 4 || d == 12) f = 4;
-    spr_place(idx, (uint16_t)(img + f * bytes), PAL_PIRATE, MODE5_SIZE(w, w), opt,
+    spr_place(idx, (uint16_t)(img + f * bytes), pal, MODE5_SIZE(w, w), opt,
               FROM_FP(p->x) - (w >> 1), FROM_FP(p->y) - (w >> 1));
 }
 
@@ -1106,9 +1106,9 @@ static void space_render(void)
     for (uint8_t i = 0; i < MAX_PIRATES && idx < SPR_TOTAL_COUNT; i++) {
         const pirate_t *p = &pirates[i];
         if (p->type == PR_RAID)
-            place_pirate(idx++, p, XRAM_IMG_RAIDER, RAIDER_W, RAIDER_FRAME_BYTES);
+            place_pirate(idx++, p, XRAM_IMG_RAIDER, RAIDER_W, RAIDER_FRAME_BYTES, PAL_PIRATE);
         else if (p->type == PR_GUN)
-            place_pirate(idx++, p, XRAM_IMG_GUNSHIP, GUNSHIP_W, GUNSHIP_FRAME_BYTES);
+            place_pirate(idx++, p, XRAM_IMG_GUNSHIP, GUNSHIP_W, GUNSHIP_FRAME_BYTES, PAL_GUNSHIP);
         else if (p->type == PR_MISS)
             spr_place(idx++, (uint16_t)(XRAM_IMG_MISSILE + ((g_frame >> 2) & 1u) * MISSILE_FRAME_BYTES), PAL_PIRATE,
                       MODE5_SIZE(MISSILE_W, MISSILE_H), MODE5_4BPP, FROM_FP(p->x) - 6, FROM_FP(p->y) - 6);

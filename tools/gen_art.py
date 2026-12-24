@@ -223,6 +223,12 @@ for idx, (name, sky, hill, top, soil, rock, tow_d, tow_l) in enumerate(WORLDS):
 
 # An asteroid's fifteen shades, in shadow to in the sun
 PALETTES["PAL_STONE"] = [(0, 0, 0)] + _ramp([(0, (36, 34, 46)), (0.3, (76, 68, 70)), (0.65, (134, 118, 106)), (1, (226, 214, 190))], 15)
+PALETTES["PAL_GUNSHIP"] = [
+    (0, 0, 0), (44, 36, 84), (84, 72, 144), (132, 124, 200), (196, 196, 244),   # 1-4 its hull
+    (22, 20, 44), (0, 0, 0), (0, 0, 0), (0, 0, 0),
+    (124, 44, 16), (216, 96, 24), (255, 172, 56), (255, 240, 176),              # 9-C its bombs
+    (120, 255, 72), (232, 255, 200), (216, 64, 255),                            # D, E the visor; F its drive
+]
 # The Ark's 64 colours, four palettes on end: see make_ark()
 _hull = ([(0, 0, 0), (255, 196, 88), (200, 120, 40), (112, 60, 24), (200, 120, 40), (0, 0, 0), (0, 0, 0), (0, 0, 0)]
          + _ramp([(0, (18, 20, 32)), (0.35, (66, 72, 90)), (0.7, (138, 144, 158)), (1, (236, 234, 222))], 40)
@@ -538,15 +544,20 @@ def make_raiders():
     ], [(1.8, 0, 1.6, 0xF, 0xD), (-6.0, 0, 1.0, 0xE, 0xE), (-5.0, 3.6, 0.9, 0xE, 0xE)])
 
 
+HULL, BOMB = (5, 1, 1, 2, 2, 3, 4), (9, 9, 0xA, 0xA, 0xA, 0xB, 0xC)
+
+
 def make_gunships():
-    """24x24 gunship, the bomber: a heavy horseshoe of a hull, launch bays alight all round it, and slung in its
-    middle a great armoured eye."""
+    """24x24 gunship, the bomber: nothing like a raider. A broad blunt bow with a slit of a visor, a long humped
+    back, and its bombs hung along both flanks like eggs. It has colours of its own."""
     return _alien(24, [
-        [RED, (-7.6, 0, 3.6, 0.4), (-5.6, 5.4, 3.5, 0.5), (0.0, 8.6, 2.8, 0.3), (5.4, 8.8, 2.0, 0.1), (9.6, 7.0, 1.0, 0)],
-        [STEEL, (0.4, 0, 1.1, 0.4), (0.4, 7.4, 1.1, 0.4)],
-        [STEEL, (-7.0, 0, 2.2, 2.4), (1.0, 0, 4.2, 1.6), (3.2, 0, 3.2, 1.0)],
-    ], [(3.0, 0, 2.2, 0xF, 0xD), (-10.6, 0, 1.1, 0xE, 0xE), (-8.6, 4.2, 1.1, 0xE, 0xE),
-        (-5.0, 6.0, 1.0, 9, 8), (-1.2, 8.2, 1.0, 9, 8), (2.8, 8.8, 1.0, 9, 8)])
+        [HULL, (-9.6, 0, 1.6, 0.6), (-4.0, 0, 3.4, 1.8), (3.0, 0, 4.4, 2.0), (6.4, 0, 3.2, 1.0)],
+        [HULL, (6.6, 0, 3.0, 0.8), (6.8, 5.6, 2.7, 0.5), (4.4, 9.8, 1.5, 0.1)],
+        [HULL, (-9.0, 0.6, 1.2, 0.2), (-11.2, 4.4, 0.7, 0)],
+        [BOMB, (0.6, 6.4, 2.5, 0.8), (0.6, 6.4, 2.5, 0.8)],
+        [BOMB, (-4.4, 5.6, 2.3, 0.7), (-4.4, 5.6, 2.3, 0.7)],
+        [BOMB, (-8.0, 3.2, 1.7, 0.5), (-8.0, 3.2, 1.7, 0.5)],
+    ], [(8.4, 0.6, 1.2, 0xD, 0xE), (8.6, 2.8, 1.2, 0xD, 0xE), (8.2, 5.0, 1.1, 0xD, 0xD), (-11.0, 0, 1.1, 0xF, 0xF)])
 
 
 def make_missiles():
@@ -963,22 +974,47 @@ def make_cargo():
 
 
 def make_beam():
-    cols = [8, 9, 0xE, 0xD]
+    """20x16, stacked: a shaft of pale light, that you see the land through, with ripples going up it."""
     frames = []
     for f in range(4):
-        g = [[0] * 16 for _ in range(16)]
+        g = [[0] * 20 for _ in range(16)]
         for y in range(16):
-            c_out = cols[(y // 2 + f) % 4]
-            c_in = 0xA if ((y + f) % 4 == 0) else cols[(y // 2 + f + 1) % 4]
-            for x in range(2, 14):
-                if x in (2, 13):
-                    g[y][x] = c_out
-                elif x in (6, 7, 8, 9):
-                    g[y][x] = c_in
-                elif (x + y + f) % 2 == 0:
-                    g[y][x] = c_out
+            for x in range(20):
+                d = abs(x - 9.5)
+                lift = (y + 4 * f - int(d * d / 24)) % 16       # a ripple: a shallow bow, 4 lines on each frame
+                if d > 9:
+                    g[y][x] = 8 if y % 2 else 0xE
+                elif lift == 0:
+                    g[y][x] = 4 if d < 6 else 8
+                elif lift == 1 and (x + y) % 2:
+                    g[y][x] = 8
+                elif d < 2.6 and (x + y) % 2:
+                    g[y][x] = 3
+                elif (x + 2 * y) % 4 == 0:
+                    g[y][x] = 0xE
         frames.append(g)
     return frames
+
+
+def make_hold():
+    """16x20: the bubble a creature or a crate rides in, and the clamps that hold it to the shuttle's hull."""
+    g = [[0] * 16 for _ in range(20)]
+    for y in range(20):
+        for x in range(16):
+            dx, dy = x - 7.5, y - 11.0
+            r = math.hypot(dx, dy)
+            if 7.0 < r <= 8.1:
+                g[y][x] = 3 if dx + dy < -6 else 8 if dx + dy < 5 else 0xE
+            elif r <= 7.0 and dx + dy < -7.6 and r > 5.4:
+                g[y][x] = 4                                      # a glint
+    for y in range(0, 8):                                        # the clamps
+        for x in (1, 2, 13, 14):
+            if y < 7 - (x in (1, 14)) * 1:
+                g[y][x] = (2 if x in (1, 13) else 1)
+    for x in range(3, 13):
+        g[2][x] = 1
+        g[3][x] = 2 if x % 3 else 5                              # their lamps
+    return [g]
 
 
 def make_gun():
@@ -1012,19 +1048,17 @@ def make_pulse():
 
 
 def make_tunnel():
-    """The shaft of light the shuttle comes and goes by: it stacks, and shows through."""
+    """24x16: lamplight from the Ark's open bay, widening and fading as it falls. The top lines are behind her."""
+    bayer = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
     g = [[0] * 24 for _ in range(16)]
     for y in range(16):
+        half = 6.0 + y * 0.38
         for x in range(24):
-            d = abs(x - 11.5)
-            if d > 10.5:
-                continue
-            if d > 9.4:
-                g[y][x] = 8 if (y + x) % 2 == 0 else 13
-            elif (x + y * 2) % 4 == 0 and d > 4:
-                g[y][x] = 13
-            elif y % 8 == 0 and x % 2:
-                g[y][x] = 13
+            d = abs(x - 11.5) / half
+            if d < 1:
+                light = (1 - y / 16.5) * (1 - 0.55 * d * d)
+                if light * 17 > bayer[(y & 3) * 4 + (x & 3)]:
+                    g[y][x] = 7 if light > 0.72 else 6 if light > 0.42 else 0xB
     return [g]
 
 
@@ -1349,14 +1383,15 @@ def main():
         ("rock_s",       12, 12, make_rock_s(),      PALETTES["PAL_STONE"]),
         ("saucer",       24, 12, make_saucer(),      PALETTES["PAL_SAUCER"]),
         ("raider",       16, 16, make_raiders(),     PALETTES["PAL_PIRATE"]),
-        ("gunship",      24, 24, make_gunships(),    PALETTES["PAL_PIRATE"]),
+        ("gunship",      24, 24, make_gunships(),    PALETTES["PAL_GUNSHIP"]),
         ("missile",      12, 12, make_missiles(),    PALETTES["PAL_PIRATE"]),
         ("pod",          12, 12, make_pods(),        PALETTES["PAL_PIRATE"]),
         ("shots",         8,  8, make_shots(),       PALETTES["PAL_ROCK"]),
         ("boom",         16, 16, make_boom(),        PALETTES["PAL_ROCK"]),
         ("creatures",    12, 12, make_creatures(),   PALETTES["PAL_CREATURES"]),
         ("cargo",        12, 12, make_cargo(),       PALETTES["PAL_CREATURES"]),
-        ("beam",         16, 16, make_beam(),        PALETTES["PAL_SAUCER"]),
+        ("beam",         20, 16, make_beam(),        PALETTES["PAL_SAUCER"]),
+        ("hold",         16, 20, make_hold(),        PALETTES["PAL_SAUCER"]),
         ("gun",          12,  8, make_gun(),         PALETTES["PAL_WORLD_0"]),
         ("pulse",        32,  4, make_pulse(),       PALETTES["PAL_WORLD_0"]),
         ("tunnel",       24, 16, make_tunnel(),      PALETTES["PAL_ARK"]),

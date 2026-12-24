@@ -82,11 +82,17 @@
 #define CARGO_FRAME_BYTES 72u
 #define CARGO_TOTAL_BYTES 216u
 
-#define BEAM_W 16u
+#define BEAM_W 20u
 #define BEAM_H 16u
 #define BEAM_FRAMES 4u
-#define BEAM_FRAME_BYTES 128u
-#define BEAM_TOTAL_BYTES 512u
+#define BEAM_FRAME_BYTES 160u
+#define BEAM_TOTAL_BYTES 640u
+
+#define HOLD_W 16u
+#define HOLD_H 20u
+#define HOLD_FRAMES 1u
+#define HOLD_FRAME_BYTES 160u
+#define HOLD_TOTAL_BYTES 160u
 
 #define GUN_W 12u
 #define GUN_H 8u
@@ -125,11 +131,12 @@
 #define PAL_WORLD_4 10u
 #define PAL_WORLD_5 11u
 #define PAL_STONE 12u
-#define PAL_HULL_0 13u
-#define PAL_HULL_1 14u
-#define PAL_HULL_2 15u
-#define PAL_HULL_3 16u
-#define PAL_COUNT 17u
+#define PAL_GUNSHIP 13u
+#define PAL_HULL_0 14u
+#define PAL_HULL_1 15u
+#define PAL_HULL_2 16u
+#define PAL_HULL_3 17u
+#define PAL_COUNT 18u
 
 #define C_TRANS 0u
 #define C_PANEL 1u

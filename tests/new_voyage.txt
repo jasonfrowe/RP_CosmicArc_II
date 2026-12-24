@@ -21,6 +21,7 @@ tap z 20
 expect voy.stardate 2 0
 expect voy.sector 1
 tap p 5
+tap s 5
 tap z 25
 expect g_mode 0
 tap s 5

@@ -21,7 +21,7 @@
 #define WORLD_MASK   1023
 #define ARK_WX       512
 #define ARK_ORBIT_Y  56
-#define TUNNEL_Y     84
+#define TUNNEL_Y     80  /* the light from the Ark's open bay: it starts behind her hull */
 #define PL_DOCK_Y    76
 #define PL_YMIN      104
 #define PL_YMAX      172
@@ -999,19 +999,21 @@ static void planet_render(void)
     /* Ark & Tunnel (if on screen) */
     int16_t ark_sx = wrap_dx(ARK_WX, shu_wx) + SCREEN_W / 2;
     if (ark_sx > -40 && ark_sx < SCREEN_W + 40 && p_state != PS_LOST) {
-        ark_place(idx++, ark_sx - (int16_t)(ARK_W / 2), p_ark_y, (uint8_t)g_frame);
         if (p_state == PS_PLAY || p_state == PS_CLEAR) {
             spr_place(idx++, XRAM_IMG_TUNNEL, PAL_ARK, MODE5_SIZE(TUNNEL_W, TUNNEL_H), MODE5_4BPP,
                       ark_sx - (int16_t)(TUNNEL_W / 2), TUNNEL_Y);
         }
+        ark_place(idx++, ark_sx - (int16_t)(ARK_W / 2), p_ark_y, (uint8_t)g_frame);
     }
 
     /* Tractor Beam (tiled vertically from shuttle down to ground) */
     if (shu_beaming && shu_st == SHU_FLYING) {
         int16_t gy = ground_at(shu_wx);
         uint16_t bp = (uint16_t)(XRAM_IMG_BEAM + (((g_frame >> 2) & 3u) * BEAM_FRAME_BYTES));
-        for (int16_t by = shu_y + 8; by < gy && idx < SPR_TOTAL_COUNT - 12; by += 16) {
-            spr_place(idx++, bp, PAL_SAUCER, MODE5_SIZE(BEAM_W, BEAM_H), MODE5_4BPP,
+        for (int16_t by = shu_y + 2; by < gy && idx < SPR_TOTAL_COUNT - 12; by += 16) {
+            /* The last one's cut short, at the ground */
+            uint8_t h = (gy - by < (int16_t)BEAM_H) ? (uint8_t)((gy - by + 3) & ~3) : BEAM_H;
+            spr_place(idx++, bp, PAL_SAUCER, MODE5_SIZE(BEAM_W, h), MODE5_4BPP,
                       SCREEN_W / 2 - (int16_t)(BEAM_W / 2), by);
         }
     }
@@ -1021,16 +1023,19 @@ static void planet_render(void)
         uint16_t sp = (uint16_t)(XRAM_IMG_SAUCER + (((g_frame >> 2) & 3u) * SAUCER_FRAME_BYTES));
         spr_place(idx++, sp, PAL_SAUCER, MODE5_SIZE(SAUCER_W, SAUCER_H), MODE5_4BPP,
                   SCREEN_W / 2 - (int16_t)(SAUCER_W / 2), shu_y - (int16_t)(SAUCER_H / 2));
-        /* Carried cargo slung beneath shuttle */
+        /* What it carries is held in a bubble, in clamps under the hull */
+        if (shu_cargo != CARGO_NONE)
+            spr_place(idx++, XRAM_IMG_HOLD, PAL_SAUCER, MODE5_SIZE(HOLD_W, HOLD_H), MODE5_4BPP,
+                      SCREEN_W / 2 - (int16_t)(HOLD_W / 2), shu_y + 2);
         if (shu_cargo == CARGO_CREATURE) {
             uint8_t spc = creatures[shu_cargo_idx].species;
             uint16_t cp = (uint16_t)(XRAM_IMG_CREATURES + (spc * 2u) * CREATURES_FRAME_BYTES);
             spr_place(idx++, cp, PAL_CREATURES, MODE5_SIZE(12, 12), MODE5_4BPP,
-                      SCREEN_W / 2 - 6, shu_y + 6);
+                      SCREEN_W / 2 - 6, shu_y + 7);
         } else if (shu_cargo == CARGO_ORE || shu_cargo == CARGO_RELIC) {
             uint8_t cf = (shu_cargo == CARGO_RELIC) ? (uint8_t)(1u + ((g_frame >> 2) & 1u)) : 0u;
             spr_place(idx++, (uint16_t)(XRAM_IMG_CARGO + cf * CARGO_FRAME_BYTES), PAL_CREATURES,
-                      MODE5_SIZE(12, 12), MODE5_4BPP, SCREEN_W / 2 - 6, shu_y + 6);
+                      MODE5_SIZE(12, 12), MODE5_4BPP, SCREEN_W / 2 - 6, shu_y + 7);
         }
     } else if (shu_st == SHU_DEAD && shu_rebuild_tm > 118u) {
         /* 32-frame multi-burst shuttle explosion animation */

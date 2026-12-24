@@ -605,6 +605,39 @@ void msg_center(uint8_t row, const char *s, uint8_t fg)
     xram0_write((uint16_t)(XRAM_MSG + (uint16_t)row * TXT_COLS * 2u), txt_row_tmp, sizeof(txt_row_tmp));
 }
 
+void msg_choice(uint8_t row, const char *s, uint8_t fg, bool arrows)
+{
+    msg_center(row, s, fg);
+    if (arrows) return;
+    for (uint8_t c = 0; c < TXT_COLS; c++)
+        if ((txt_row_tmp[c].bg_fg_index >> 4) == C_FRAME)
+            put_cell(&txt_row_tmp[c], ' ', C_WHITE, C_TRANS);
+    xram0_write((uint16_t)(XRAM_MSG + (uint16_t)row * TXT_COLS * 2u), txt_row_tmp, sizeof(txt_row_tmp));
+}
+
+static mode1_4bpp_data_t kept[MSG_ROWS * TXT_COLS > 28 * 9 ? MSG_ROWS * TXT_COLS : 28 * 9];
+
+void txt_keep(uint8_t x, uint8_t y, uint8_t w, uint8_t h, bool back)
+{
+    mode1_4bpp_data_t *k = kept;
+    for (uint8_t r = y; r < y + h; r++)
+        for (uint8_t c = x; c < x + w; c++, k++) {
+            if (back) txt_put(c, r, k->glyph_code, k->bg_fg_index & 15u, k->bg_fg_index >> 4);
+            else *k = txt_buf[r][c];
+        }
+}
+
+void msg_keep(bool back)
+{
+    if (back) xram0_write(XRAM_MSG, kept, MSG_ROWS * TXT_COLS * 2u);
+    else xram0_read(kept, XRAM_MSG, MSG_ROWS * TXT_COLS * 2u);
+}
+
+vid_mode_t video_mode(void)
+{
+    return shown;
+}
+
 void msg_flash(const char *s, uint8_t fg, uint8_t frames)
 {
     msg_center(1, s, fg);
