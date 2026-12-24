@@ -24,9 +24,10 @@
 - Also on `polish`: new music, nine tunes (Port, Story, Harsh for RUBRA/UMBRA/TOXIS, and Lost are new) from `tools/songs.py`. It was made by
   numbers, never heard by its maker: the user's ear has the last word. The title has one VOYAGES item instead of NEW and CONTINUE.
 - Bounties fall by species, not all together (the user's wish; the 7800 still has one count a port). Save version 5.
+- Creatures move by the 7800's rules (`update_creatures_and_crates()`): gliders no longer run from the shuttle.
 - The user hasn't advertised 2.0, and will say when to make a 2.0.1.
 - Room: 21.5K free above a 1 KB stack. Resident 24.4K, slot 17.9K, set by the starport (D), which has the story too.
-- Tests: `tests/run.py`, 40, all passing in the emulator.
+- Tests: `tests/run.py`, 41, all passing in the emulator.
 
 ## The user has decided
 - The rules follow the 7800's, so 2 crates a planet. NEW VOYAGE asks before replacing a voyage.

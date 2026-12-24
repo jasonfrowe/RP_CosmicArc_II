@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 SPACE, PLANET = 4, 5
 EMPTY, PORT, PLANETS, NEBULA = range(4)
 GX_SIZE = 268
-CREATURE = 13                       # sizeof(creature_t)
+CREATURE = 14                       # sizeof(creature_t)
 SEEDS = [(i * 0x9E3779B1 + 1) & 0xFFFFFFFF for i in range(24)]
 
 
@@ -134,8 +134,8 @@ def creatures(rom, out):
         y, wait = job
         # A walker right under the shuttle, away from the others; the guns stopped; the beam on.
         c = "g_arena+128"
-        b, d = play(QUICK.format(wait=wait) + "poke pulse_tm 0xFF 0x7F\npoke g_arena+141 0\npoke g_arena+154 0\n"
-                    "poke g_arena+167 0\npoke g_arena+192 0\npoke g_arena+198 0\n"
+        b, d = play(QUICK.format(wait=wait) + "poke pulse_tm 0xFF 0x7F\npoke g_arena+142 0\npoke g_arena+156 0\n"
+                    "poke g_arena+170 0\npoke g_arena+192 0\npoke g_arena+198 0\n"
                     f"poke shu_wx 0x90 0\npoke shu_y {y} 0\npoke shu_st 2\n"
                     f"poke {c} 1 0 0 1 0 0 0 0 0x90 0\npoke rng_x {wait * 37 & 255} {wait * 11 & 255} {wait} 1\npress z\nrun 3\ndump {c} 1\nrelease z\n",
                     rom, out, out / f"c{y}_{wait}.sav", seed=wait)
@@ -150,6 +150,46 @@ def creatures(rom, out):
         bad.append("one dodged the beam high up")
     if not bad and not 1 <= sum(taken[172]) <= 30:
         bad.append(f"at the bottom, {sum(taken[172])} of 40 taken in 3 frames")
+    return bad
+
+
+def movement(rom, out):
+    """Each kind under the shuttle, as on the 7800: who runs from it, who only hurries, and how fast."""
+    from run import play
+
+    def one(job):
+        kind, wait = job
+        # 30 to the right of the shuttle and coming towards it; its nerve gone; alone, the guns stopped
+        c, x, y = "g_arena+128", 0x90 + 30, 146
+        b, d = play(QUICK.format(wait=wait) + "poke pulse_tm 0xFF 0x7F\npoke g_arena+142 0\npoke g_arena+156 0\npoke g_arena+170 0\n"
+                    "poke g_arena+192 0\npoke g_arena+198 0\npoke shu_wx 0x90 0\npoke shu_y 150 0\npoke shu_st 2\n"
+                    f"poke {c} 1 {kind} {int(kind == 4)} 255 0 1 80 0 {x} 0 {y} 0 0 0\n" + f"dump {c} {CREATURE}\nrun 2\n" * 200,
+                    rom, out, out / f"m{kind}_{wait}.sav", seed=wait)
+        s16 = lambda lo, hi: (lo | hi << 8) - (hi >> 7 << 16)
+        return kind, b, [(s16(*q[8:10]), s16(*q[10:12]), q[3] - (q[3] >> 7 << 8), q[2]) for q in d[1:]]   # x, y, way, state
+    bad = []
+    with ThreadPoolExecutor(5) as pool:
+        for kind, b, t in pool.map(one, [(k, 100 + k) for k in range(5)]):
+            bad += b
+            if b:
+                continue
+            xs, ys, ways = [p[0] for p in t], [p[1] for p in t], [p[2] for p in t]
+            turns = [i for i in range(1, len(t)) if ways[i] != ways[i - 1]]
+            if kind == 0 and len([i for i in turns if i < 40]) < 4:
+                bad.append(f"a WALKER turned about {len(turns)} times")
+            if kind == 1:
+                air = next(i for i, p in enumerate(t[1:], 1) if p[3] == 0) * 2
+                if not 38 <= air <= 48 or not 26 <= max(ys[2:5]) + 5 - min(ys[2:22]) <= 34 or not 38 <= xs[21] - xs[0] <= 48:
+                    bad.append(f"a HOPPER: {air} frames, {max(ys[2:5]) + 5 - min(ys[2:22])} up, {xs[21] - xs[0]} along")
+            if kind in (2, 3) and not (ways[1] == 1 and 13 <= xs[10] - xs[1] <= 30):
+                bad.append(f"kind {kind} didn't sprint away: {xs[1]} to {xs[10]}")
+            if kind == 4:
+                if ways[20] != -1 or not 70 <= xs[0] - xs[20] <= 84:
+                    bad.append(f"a GLIDER ran from the shuttle, or didn't hurry: {xs[0]} to {xs[20]} in 40 frames")
+                if not 1 <= len(turns) <= 6:
+                    bad.append(f"a GLIDER turned {len(turns)} times in 400 frames")
+                if not (127 <= min(ys) <= 130 and 162 <= max(ys) <= 165):
+                    bad.append(f"a GLIDER between lines {min(ys)} and {max(ys)}")
     return bad
 
 
@@ -337,7 +377,7 @@ def rock_speed(rom, out):
     return bad
 
 
-TESTS = {"galaxies": galaxies, "encounters": encounters, "creatures": creatures, "skitters": skitters,
+TESTS = {"galaxies": galaxies, "encounters": encounters, "creatures": creatures, "movement": movement, "skitters": skitters,
          "creature_count": creature_count, "no_scramble": no_scramble,
          "guns": guns, "gunships": gunships, "pirates_order": pirates_order, "pirate_hits": pirate_hits,
          "rock_speed": rock_speed}

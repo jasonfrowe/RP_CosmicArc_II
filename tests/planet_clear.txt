@@ -6,9 +6,9 @@ expect g_mode 5
 # all caught, and the second crate on its way in: but the first is still out there
 poke p_caught 4
 poke g_arena+128 0
-poke g_arena+141 0
-poke g_arena+154 0
-poke g_arena+167 0
+poke g_arena+142 0
+poke g_arena+156 0
+poke g_arena+170 0
 poke g_arena+198 3 0
 poke shu_cargo 2
 poke shu_cargo_idx 1

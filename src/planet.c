@@ -36,6 +36,8 @@
 #define NEAR_Y       112
 #define REACT_PCT    192
 #define LOW_BAND     16
+#define GLIDE_TOP    128 /* a glider bobs between these lines */
+#define GLIDE_BOTTOM 164
 #define DODGE_PCT    12
 #define DODGE_T      16  /* frames it darts, out of the beam's reach */
 
@@ -74,13 +76,14 @@ typedef struct {
     uint8_t species;  /* 0..5 */
     uint8_t state;    /* 0=ground, 1=air/glide */
     int8_t  dir;      /* -1 or +1 */
-    uint8_t timer;
+    uint8_t fast;     /* frames left of a sprint */
     uint8_t nerve;    /* 1..255, or 0: the shuttle isn't over it */
-    uint8_t turn;     /* frames to its next turn as it jinks to and fro */
+    uint8_t turn;     /* frames to its next turn, or a hopper's hop */
     uint8_t dart;     /* frames left of dodging the beam */
     int16_t wx;       /* 0..1023 */
     int16_t y;        /* screen y */
-    int8_t  vy;
+    int8_t  vy;       /* eighths of a line a frame; a glider's: < 0 as it bobs up */
+    uint8_t yf;       /* eighths of a line, beside y */
 } creature_t;
 
 typedef struct {
@@ -444,9 +447,10 @@ __attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, ui
         int16_t wx = (int16_t)((ARK_WX + 140 + i * 210 + (rng_u8() & 63)) & WORLD_MASK);
         c->wx = wx;
         c->dir = (rng_u8() & 1u) ? 1 : -1;
+        c->turn = rng_u8() | 0x40u;
         if (c->species == 4) { /* Glider */
             c->state = 1;
-            c->y = 144;
+            c->y = GLIDE_TOP + 18;
         } else {
             c->state = 0;
             c->y = ground_at(wx) - 12;
@@ -629,13 +633,10 @@ static void update_shuttle_and_beam(void)
                     c->state = 1;
                     c->vy = 0;
                 } else {
-                    /* Creature rises and actively struggles in its facing direction */
+                    /* It rises half a line a frame, and wriggles: two pixels either way every 8 */
                     if ((g_frame & 1u) == 0) c->y--;
-                    uint8_t strug_mask = (c->species >= 2) ? 3u : 5u;
-                    if ((g_frame % (strug_mask + 1u)) == 0) {
-                        if ((rng_u8() & 7u) == 0) c->dir = -c->dir;
-                        c->wx = (c->wx + c->dir) & WORLD_MASK;
-                    }
+                    if ((g_frame & 7u) == 0) c->dir = (rng_u8() & 1u) ? 1 : -1;
+                    if ((g_frame & 3u) == 0) c->wx = (c->wx + c->dir) & WORLD_MASK;
                     if (c->y <= shu_y + 10) {
                         c->active = 3;
                         shu_cargo = CARGO_CREATURE;
@@ -750,6 +751,39 @@ static void update_shuttle_and_beam(void)
     }
 }
 
+/* As on the 7800 (surface.asm, pl_creatures): each goes its way at its own pace, and turns about
+ * when its timer runs out. The shuttle overhead sets it off:
+ *   WALKER   hurries, turning about every few frames
+ *   HOPPER   leaps away
+ *   RUNNER   sprints away; the DODGER too, for half as long
+ *   GLIDER   hurries, still bobbing and turning in its own time: it never runs from the shuttle
+ *   SKITTER  is always quick, and turns often
+ * With the shuttle very low, all on the ground do as the walker, and the hopper hops and hops. */
+static void walk(creature_t *c, uint8_t steps) /* of half a pixel */
+{
+    int8_t px = (int8_t)((steps + (g_frame & 1u)) >> 1);
+    c->wx = (int16_t)((c->wx + (c->dir < 0 ? -px : px)) & WORLD_MASK);
+}
+
+static uint8_t next_turn(void)
+{
+    return rng_u8() | 0x40u;
+}
+
+static void hop(creature_t *c)
+{
+    c->state = 1;
+    c->vy = -22; /* 30 lines up, and 44 frames in the air */
+    c->yf = 0;
+}
+
+static void sprint(creature_t *c, uint8_t frames)
+{
+    if (c->fast > 0) return;
+    face_away(c);
+    c->fast = frames;
+}
+
 static void update_creatures_and_crates(void)
 {
     for (uint8_t i = 0; i < MAX_CREATURES; i++) {
@@ -760,83 +794,65 @@ static void update_creatures_and_crates(void)
         bool react = frightened(c);
 
         if (c->species == 4) {
-            /* Glider: bobs mid-air, accelerates away when shuttle approaches */
-            if (react && c->timer == 0) {
-                face_away(c);
-                c->timer = 30;
+            walk(c, react ? 4 : 2);
+            if (g_frame & 1u) {
+                if (c->vy < 0) {
+                    if (--c->y <= GLIDE_TOP) c->vy = 0;
+                } else if (++c->y >= GLIDE_BOTTOM) {
+                    c->vy = -1;
+                }
             }
-            int8_t step = (c->timer > 0) ? (int8_t)(c->dir * 2) : c->dir;
-            if (c->timer > 0) c->timer--;
-            c->wx = (c->wx + step) & WORLD_MASK;
-            c->y = (int16_t)(146 + ((sin256((uint8_t)(g_frame * 3u + i * 50u)) * 18) >> 8));
+            if (c->turn == 0 || --c->turn == 0) {
+                c->turn = next_turn();
+                c->dir = -c->dir;
+            }
             continue;
         }
 
         if (c->state == 1) {
             /* Falling or jumping */
-            c->y += c->vy;
-            if ((g_frame & 2u) == 0 && c->vy < 4) c->vy++;
-            int8_t air_step = (c->species == 1) ? (int8_t)(c->dir * 2) : c->dir;
-            c->wx = (c->wx + air_step) & WORLD_MASK;
+            c->vy++;
+            int16_t y8 = (int16_t)(c->yf + c->vy);
+            c->y += y8 >> 3;
+            c->yf = (uint8_t)(y8 & 7);
+            if (c->species == 1) walk(c, 2);
             if (c->y >= gy) {
                 c->y = gy;
                 c->state = 0;
                 c->vy = 0;
             }
-        } else {
-            c->y = gy;
-            if (c->dart > 0) {
-                c->dart--;
-                if (c->turn > 0) c->turn--;
-                c->wx = (c->wx + c->dir * 3) & WORLD_MASK;
-                continue;
-            }
-            if (react && c->species != 5 && (c->species == 0 || lines_low() > 0)) {
-                /* Walkers always, and every kind under a very low shuttle: to and fro, not off */
-                c->timer = 0;
-                if (c->turn > 0) {
-                    c->turn--;
-                } else {
-                    c->turn = (uint8_t)(4u + (rng_u8() & 15u));
-                    c->dir = -c->dir;
-                    if (c->species == 1) {
-                        c->state = 1;
-                        c->vy = -3;
-                    }
-                }
-                c->wx = (c->wx + c->dir) & WORLD_MASK;
-                continue;
-            }
-            if (react && c->timer == 0) {
+            continue;
+        }
+
+        c->y = gy;
+        if (c->dart > 0) {
+            c->dart--;
+            if (c->turn > 1) c->turn--;
+            c->wx = (c->wx + c->dir * 3) & WORLD_MASK;
+            continue;
+        }
+        uint8_t steps = (c->species == 5) ? 2 : 1;
+        if (react) {
+            if (c->species == 0 || lines_low() > 0) {
+                if (c->turn >= 24) c->turn = (uint8_t)(4u + (rng_u8() & 15u));
+                steps++;
+            } else if (c->species == 1) {
                 face_away(c);
-                if (c->species == 1) { /* Hopper leaps high away */
-                    c->state = 1;
-                    c->vy = -4;
-                } else { /* Runner / Dodger / Skitterer sprint away */
-                    c->timer = 36;
-                }
+                hop(c);
+                continue;
+            } else if (c->species != 5) {
+                sprint(c, c->species == 2 ? 40 : 20);
             }
-            if (c->timer > 0) c->timer--;
-            int8_t step = 0;
-            if (c->species == 5) {
-                /* Skitterer: always fast & twitchy */
-                step = (int8_t)(c->dir * ((g_frame & 1u) ? 2 : 1));
-                if ((rng_u8() & 15u) == 0) c->dir = -c->dir;
-            } else if (c->timer > 0) {
-                /* Fleeing burst */
-                step = (c->species >= 2) ? (int8_t)(c->dir * 2) : c->dir;
-            } else if (c->species == 2 || c->species == 3) {
-                step = c->dir;
-            } else if ((g_frame & 1u) == 0) {
-                step = c->dir;
-            }
-            c->wx = (c->wx + step) & WORLD_MASK;
-            if (c->species == 1 && (rng_u8() & 63u) == 0) {
-                c->state = 1;
-                c->vy = -3;
-            } else if ((rng_u8() & 47u) == 0) {
-                c->dir = -c->dir;
-            }
+        }
+        if (c->fast > 0) {
+            c->fast--;
+            steps += 2;
+        }
+        walk(c, steps);
+        if (c->turn == 0 || --c->turn == 0) {
+            c->turn = (c->species == 5) ? (uint8_t)(8u + (rng_u8() & 31u)) : next_turn();
+            if (c->species == 1) hop(c);
+            else c->dir = -c->dir;
         }
     }
 
