@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Generate a Discord-ready animated showcase GIF of Cosmic Arc II using rp6502-emu + ffmpeg.
+"""Make the showcase GIF for Discord and the README, with rp6502-emu and ffmpeg.
 
-Output: docs/cosmic_arc_ii_showcase.gif (640x480 crisp nearest-neighbor, 20 fps).
+Output: docs/cosmic_arc_ii_showcase.gif, 640x480, 20 frames a second; Discord takes up to 10 MB.
+The battle's moves were picked from many random plays, and the planet's timed to one creature, so a
+change to the game's rules may spoil a scene: look at the result.
 """
 
+import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,170 +17,104 @@ BUILD = ROOT / "build" / "llvm-mos" / "release" / "RP_CosmicArc_II"
 ROM = BUILD / "RP_CosmicArc_II.rp6502"
 EMU = BUILD / "rp6502-emu"
 OUT = ROOT / "docs" / "cosmic_arc_ii_showcase.gif"
+VOYAGES = ROOT / "tests" / "voyages_1x.sav"
+STEP = 3  # game frames to one of the GIF's
+
+# Wave 4, two raiders and then bombers: (keys, frames, launch the fighter first?)
+BATTLE = [
+    ("wd", 30, False), ("a", 24, False), ("wa", 9, False), ("sa", 9, False),
+    ("wd", 30, False), ("a", 12, False), ("d", 30, False), ("sd", 24, False),
+    ("d", 12, True), ("", 9, False), ("s", 24, False), ("d", 24, False),
+    ("a", 9, False), ("sd", 18, False), ("sa", 9, False), ("s", 9, False),
+    ("s", 9, False), ("wd", 9, False), ("", 30, False), ("sa", 12, False),
+    ("s", 30, False), ("sd", 18, False), ("w", 12, False), ("sd", 18, False),
+]
 
 
-def emit_capture(lines, out_dir, start_idx, total_frames, step=3):
-    """Append rp6502-emu run/shot commands capturing every `step` frames."""
-    idx = start_idx
-    rem = total_frames
-    while rem > 0:
-        dt = min(step, rem)
-        lines.append(f"run {dt}")
-        lines.append(f'shot "{out_dir}/f_{idx:04d}.png"')
-        idx += 1
-        rem -= dt
-    return idx
+def tap(key, wait):
+    return f"press {key}\nrun 2\nrelease {key}\nrun {wait}\n"
 
 
-def run_emu(lines, seed=42, save_dir=None):
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
-        f.write("\n".join(lines) + "\n")
-        path = f.name
-    cmd = [str(EMU), str(ROM), "--mute", "--memseed", str(seed), "--script", path]
-    # Never the player's own voyages, beside the ROM
-    with tempfile.TemporaryDirectory() as own:
-        subprocess.run(cmd + ["--save-file", str(Path(save_dir or own) / "voyages.sav")], check=True)
+def film(frames):
+    """Run, taking a picture every STEP frames"""
+    return f"run {STEP}\nshot\n" * (frames // STEP)
+
+
+def title():
+    return "run 15\n" + film(48)
+
+
+def battle():
+    s = ("run 15\n" + tap("s", 4) + tap("z", 130)
+         + "poke s_wave 4\npoke s_raiders_left 2\npoke s_guns_left 4\npoke s_pirate_tm 1 0\nrun 30\npress z\n")
+    for keys, frames, launch in BATTLE:
+        if launch:
+            s += "press x\nrun 2\nrelease x\n"
+        s += "".join(f"press {k}\n" for k in keys) + "poke g_voy+17 90\npoke s_pirate_tm 1 0\n"  # (its energy)
+        s += film(frames) + "".join(f"release {k}\n" for k in keys)
+    return s
+
+
+def planet():
+    """Down from the Ark, a WALKER up the beam, and home with it"""
+    return ("run 15\n" + tap("s", 3) + tap("s", 3) + tap("z", 95)
+            + "poke pulse_tm 0xFF 0x7F\npoke g_arena+128 1 0 0 1 0 0 250 0 42 2 180 0 0 0\nrun 12\n"
+            + "press s\n" + film(21) + "press d\n" + film(30) + "release d\n" + film(12) + "release s\n" + film(6)
+            + "press z\n" + film(60) + "release z\n" + film(3) + "press w\npress a\n" + film(27) + "release a\n" + film(66) + "release w\n" + film(24))
+
+
+def world(kind, moves):
+    """In orbit of another world, by way of a saved voyage"""
+    return ("run 20\n" + tap("z", 20) + tap("z", 25) + f"poke g_voy+8 12\npoke g_gx+140 {2 | kind << 2}\n"
+            + tap("q", 15) + tap("x", 15) + tap("z", 130) + "press s\nrun 40\n" + moves + "release s\n")
+
+
+def toxis():
+    return world(5, "press d\nrun 40\npoke pulse_tm 40 0\n" + film(60) + "release d\npress z\n" + film(30) + "release z\n")
+
+
+def glacis():
+    return world(2, "press a\nrun 40\npoke pulse_tm 30 0\n" + film(72) + "release a\n")
+
+
+def voyage():
+    """The opening's picture, someone at the port, and the trade"""
+    return ("run 15\n" + tap("z", 12) + tap("s", 5) * 2 + tap("z", 40) + film(54) + tap("x", 25) + film(48) + tap("x", 25))
+
+
+SCENES = [title, battle, planet, toxis, glacis, voyage]
+
+
+def shoot(i, folder):
+    """A scene's pictures, in a folder of its own; and never with the player's voyages, beside the ROM"""
+    own = folder / f"{i}"
+    own.mkdir()
+    n, lines = 0, []
+    for ln in SCENES[i]().splitlines():
+        if ln == "shot":
+            ln = f'shot "{own}/f_{n:04d}.png"'
+            n += 1
+        lines.append(ln)
+    script, sav = own / "script.txt", own / "voyages.sav"
+    script.write_text("\n".join(lines) + "\n")
+    shutil.copyfile(VOYAGES, sav)
+    seed = "77" if SCENES[i] is battle else "42"
+    subprocess.run([str(EMU), str(ROM), "--mute", "--memseed", seed, "--save-file", str(sav), "--script", str(script)], check=True)
+    return sorted(own.glob("f_*.png"))
 
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        fdir = Path(tmp) / "frames"
-        fdir.mkdir()
-        sdir = Path(tmp) / "save"
-        sdir.mkdir()
-        idx = 0
-
-        # ------------------------------------------------------------------
-        # Scene 1: Title Screen (1.8s = 108 frames -> 36 GIF frames @ 20fps)
-        # ------------------------------------------------------------------
-        print("Capturing Scene 1: Title Screen...")
-        lines = ["run 15"]
-        idx = emit_capture(lines, fdir, idx, 108, step=3)
-        run_emu(lines, seed=42)
-
-        # ------------------------------------------------------------------
-        # Scene 2: Deep Space Combat + Fighter Launch (~4.8s = 288 frames)
-        # ------------------------------------------------------------------
-        print("Capturing Scene 2: Deep Space Combat & Fighter...")
-        lines = [
-            "run 15",
-            "press s", "run 2", "release s", "run 4",
-            "press z", "run 2", "release z",
-            "run 130",  # let Ark arrive and asteroids enter
-            "poke s_wave 4", "poke s_raiders_left 5", "poke s_guns_left 2", "poke s_pirate_tm 1 0",  # as on wave 4
-            "press z",
-        ]
-        # Ark aiming & firing at asteroids (1.4s)
-        idx = emit_capture(lines, fdir, idx, 36, step=3)
-        lines += ["press d"]
-        idx = emit_capture(lines, fdir, idx, 24, step=3)
-        lines += ["release d", "press s"]
-        idx = emit_capture(lines, fdir, idx, 24, step=3)
-        lines += ["release s", "release z"]
-        # Launch Fighter Saucer (B = x) and dogfight! (3.4s)
-        lines += ["press x", "run 2", "release x", "press d", "press z"]
-        idx = emit_capture(lines, fdir, idx, 36, step=3)
-        lines += ["release d", "press w"]
-        idx = emit_capture(lines, fdir, idx, 42, step=3)
-        lines += ["release w", "press a"]
-        idx = emit_capture(lines, fdir, idx, 48, step=3)
-        lines += ["release a", "press s"]
-        idx = emit_capture(lines, fdir, idx, 42, step=3)
-        lines += ["release s", "release z"]
-        idx = emit_capture(lines, fdir, idx, 36, step=3)
-        run_emu(lines, seed=77)
-
-        # ------------------------------------------------------------------
-        # Scene 3: Planetary Extraction (~4.6s = 276 frames)
-        # ------------------------------------------------------------------
-        print("Capturing Scene 3: Planetary Extraction...")
-        lines = [
-            "run 15",
-            "press s", "run 2", "release s", "run 3",
-            "press s", "run 2", "release s", "run 3",
-            "press z", "run 2", "release z",
-            "run 60",  # Ark arrives in orbit
-        ]
-        # Brief orbit shot, then launch shuttle down the tunnel and fly low/high to dodge pulse
-        idx = emit_capture(lines, fdir, idx, 24, step=3)
-        lines += ["press s"]
-        idx = emit_capture(lines, fdir, idx, 36, step=3)
-        lines += ["release s", "press d"]
-        idx = emit_capture(lines, fdir, idx, 54, step=3)
-        lines += ["release d", "press z"]  # Shimmering Tractor Beam!
-        idx = emit_capture(lines, fdir, idx, 48, step=3)
-        lines += ["release z", "press s", "press d"]  # Dive under laser pulse!
-        idx = emit_capture(lines, fdir, idx, 42, step=3)
-        lines += ["release s", "release d", "press z"]
-        idx = emit_capture(lines, fdir, idx, 48, step=3)
-        lines += ["release z"]
-        run_emu(lines, seed=42)
-
-        # ------------------------------------------------------------------
-        # Scene 4: Galaxy Star Chart, Close-Up & Starport (~3.6s = 216 frames)
-        # ------------------------------------------------------------------
-        print("Capturing Scene 4: Galaxy Chart, Close-Up & Starport...")
-        lines = [
-            "run 15",
-            "press z", "run 2", "release z", "run 8",
-            "press z", "run 2", "release z", "run 20",
-            # Past the opening's pictures, and out of the port
-            "press x", "run 2", "release x", "run 20",
-            "press x", "run 2", "release x", "run 15",
-            "press x", "run 2", "release x", "run 18",
-            # Warp twice so the Star Chart has a nice cluster
-            "press s", "run 2", "release s", "run 4",
-            "press z", "run 2", "release z", "run 10",
-            "press s", "run 2", "release s", "run 4",
-            "press z", "run 2", "release z", "run 10",
-            # Open 4bpp Star Chart (R1 = e)
-            "press e", "run 2", "release e", "run 6",
-        ]
-        idx = emit_capture(lines, fdir, idx, 24, step=3)
-        lines += ["press a", "run 2", "release a"]
-        idx = emit_capture(lines, fdir, idx, 24, step=3)
-        lines += ["press s", "run 2", "release s"]
-        idx = emit_capture(lines, fdir, idx, 24, step=3)
-        # Flip to Close-Up Circuit (R1 = e)
-        lines += ["press e", "run 2", "release e"]
-        idx = emit_capture(lines, fdir, idx, 54, step=3)
-        # Flip to Achievements (R1 = e)
-        lines += ["press e", "run 2", "release e"]
-        idx = emit_capture(lines, fdir, idx, 45, step=3)
-        # Back to Sector (B = x)
-        lines += ["press x", "run 2", "release x"]
-        idx = emit_capture(lines, fdir, idx, 45, step=3)
-        run_emu(lines, seed=42, save_dir=sdir)
-
-        print(f"Captured {idx} frames ({idx / 20.0:.1f}s @ 20fps). Encoding GIF with ffmpeg...")
-        pal = Path(tmp) / "palette.png"
-        inp = str(fdir / "f_%04d.png")
-        vf_base = "scale=640:480:flags=neighbor"
-
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-framerate", "20", "-i", inp,
-                "-vf", f"{vf_base},palettegen=max_colors=128:stats_mode=diff",
-                str(pal),
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-framerate", "20", "-i", inp, "-i", str(pal),
-                "-lavfi", f"{vf_base} [x]; [x][1:v] paletteuse=dither=none:diff_mode=rectangle",
-                "-loop", "0",
-                str(OUT),
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-
-    size_kb = OUT.stat().st_size / 1024.0
-    print(f"Created {OUT.relative_to(ROOT)}: {size_kb:.1f} KB ({size_kb/1024.0:.2f} MB), {idx} frames @ 20 fps")
+        tmp = Path(tmp)
+        with ThreadPoolExecutor(4) as pool:
+            shots = [p for scene in pool.map(lambda i: shoot(i, tmp), range(len(SCENES))) for p in scene]
+        for n, p in enumerate(shots):
+            p.rename(tmp / f"f_{n:04d}.png")
+        big, pics = "scale=640:480:flags=neighbor", ["-framerate", str(60 // STEP), "-i", str(tmp / "f_%04d.png")]
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *pics, "-lavfi",
+                        f"{big},split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
+                        "-loop", "0", str(OUT)], check=True)
+    print(f"Created {OUT.relative_to(ROOT)}: {OUT.stat().st_size / 1e6:.2f} MB, {len(shots)} frames, {len(shots) * STEP / 60:.1f} s")
 
 
 if __name__ == "__main__":
