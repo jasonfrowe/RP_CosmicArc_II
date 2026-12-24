@@ -171,12 +171,13 @@ int main(void)
         uint8_t now;
         while ((now = ria_vsync()) == vs)
             ;
-        if ((uint8_t)(now - vs) > 1u)
+        uint8_t frames = (uint8_t)(now - vs);
+        if (frames > 1u)
             lag_frames++;
         vs = now;
 
         video_commit();
-        music_update();
+        music_update(frames);
         sfx_update();
         input_update();
         g_frame++;

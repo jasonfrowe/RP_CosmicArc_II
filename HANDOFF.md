@@ -11,15 +11,19 @@
   PDF.
 - The user has played it, and it plays well. They have redrawn the portraits and the
   story's pictures, by `docs/ART.md`: 256 colours, the pictures at 320 x 96. XRAM: 59.9K used, of 63.75K allowed.
-- Next: nothing planned. See what players find.
-- Room: 25.9K free above a 1 KB stack. Resident 20.1K, slot 17.7K, set by the starport (D), which has the story too.
-- Tests: `tests/run.py`, 31, all passing in the emulator.
+- **On branch `fast-text`, not merged:** the user found the text screens slow on hardware, flashing the stars and slowing the music.
+  Text is now drawn in RAM first, the port redraws only what changed and saves once the player pauses, and the music keeps time.
+  Once merged, the draft release needs the new ROM.
+- Next: the user tries that on hardware.
+- Room: 23.6K free above a 1 KB stack. Resident 22.7K, slot 17.4K, set by the starport (D), which has the story too.
+- Tests: `tests/run.py`, 35, all passing in the emulator.
 
 ## The user has decided
 - The rules follow the 7800's, so 2 crates a planet. NEW VOYAGE asks before replacing a voyage.
 - Old saves don't matter much to them. They load anyway, and are tested.
 
 ## To check on hardware
+- `fast-text`: is the music steady through the menus and the opening? Is the pause of a save, 45 frames after a trade, noticeable?
 - The story's pictures: each reads 31K (it was 15K when the user last played) from the ROM as it comes up, with the screen black meanwhile. Is the wait short, and
   does the music hold?
 - The story's pace: how long it takes to be trusted by Oma Brisk, Tender Six and Dr Quill, whom it waits for.

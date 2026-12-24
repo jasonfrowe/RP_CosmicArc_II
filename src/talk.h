@@ -12,6 +12,8 @@ bool        talk_dock(void);
 void        talk_open(void);  /* the tab's turned to */
 uint8_t     talk_lines(void); /* LEAVE STARPORT's not counted */
 void        talk_draw(void);
+extern bool talk_paged;       /* talk_act() only turned a page: talk_draw_page() will do */
+void        talk_draw_page(void);
 void        talk_draw_row(uint8_t idx, bool sel);
 extern bool talk_turned;       /* set as something of the story's ends: the cursor goes to the top */
 bool        talk_modal(void); /* the story's in the middle of something: no leaving */

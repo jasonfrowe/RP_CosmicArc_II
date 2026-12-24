@@ -11,7 +11,7 @@
 #include "math_fixed.h"
 #include "overlay.h"
 #include "people.h"
-#include "save.h"
+#include "port.h"
 #include "sfx.h"
 #include "story.h"
 #include "talk.h"
@@ -36,17 +36,17 @@ typedef struct {
 #define TEXT_SIZE offsetof(words_t, says)
 _Static_assert(PERSON_SIZE == FACE_SIZE + TEXT_SIZE + 4 * 78, "talk.c and tools/people.py differ");
 
-/* g_arena: the search for ways, while an offer's worked out; then the words */
+/* g_arena: the search for ways, while an offer's worked out */
 #define sec_at (g_arena)       /* [128] the sector in each cell of the grid */
 #define dist   (g_arena + 128) /* [64] warps from where the search began */
 #define queue  (g_arena + 192) /* [64] */
-#define words  ((words_t *)g_arena)
-_Static_assert(sizeof(words_t) <= sizeof(g_arena), "The words don't fit");
+static words_t words; /* kept, so that a redraw reads no file */
+static uint8_t words_who = WHO_NOBODY, words_level;
 
 static enum { PG_TALK, PG_NEWS, PG_GIFT, PG_STORY } page;
 static enum { EV_PARCEL, EV_SPEC, EV_GAVE_UP, EV_AMENDS } event;
 static uint8_t gift;       /* with the keepsake: 1 a hull upgrade, 2 credits */
-bool talk_turned;
+bool talk_turned, talk_paged;
 static bool    sure;       /* asked whether to give the job up */
 static uint8_t who, level; /* the person here */
 static job_t   offer;
@@ -338,6 +338,7 @@ static void job_done(uint8_t receiver)
     job_end();
     make_offer(); /* none, if it was theirs; amends, if they're now in a temper */
     ach_check_all();
+    port_save_soon();
     sfx_play(SFX_FANFARE, SFX_PRI_TOP);
 }
 
@@ -375,7 +376,7 @@ static void check_more(void)
     }
     sfx_play(SFX_FANFARE, SFX_PRI_TOP);
     ach_check_all();
-    save_write(g_save_slot);
+    port_save_soon();
 }
 
 /* ------------------------------------------------------------------ */
@@ -395,11 +396,15 @@ static void read_face(void)
 /* The words for the level they are at now */
 static void read_words(void)
 {
+    if (words_who == who && words_level == level)
+        return;
+    words_who = who;
+    words_level = level;
     long at = (long)who * PERSON_SIZE + FACE_SIZE;
     lseek(people_fd, at, SEEK_SET);
-    read(people_fd, words, TEXT_SIZE);
-    lseek(people_fd, at + TEXT_SIZE + level * sizeof(words->says), SEEK_SET);
-    read(people_fd, words->says, sizeof(words->says));
+    read(people_fd, &words, TEXT_SIZE);
+    lseek(people_fd, at + TEXT_SIZE + level * sizeof(words.says), SEEK_SET);
+    read(people_fd, words.says, sizeof(words.says));
 }
 
 bool talk_dock(void)
@@ -633,7 +638,7 @@ static void draw_gift(void)
     for (uint16_t k = g_voy.keepsakes; k; k >>= 1)
         n += k & 1u;
     txt_str(1, 13, T("A KEEPSAKE, FROM A FRIEND:"), C_GOLD, C_PANEL);
-    txt_str(1, 14, words->keepsake, C_WHITE, C_PANEL);
+    txt_str(1, 14, words.keepsake, C_WHITE, C_PANEL);
     if (gift) txt_str(1, 15, gift == 1 ? T("... AND A HULL UPGRADE") : T("... AND $500"), C_WHITE, C_PANEL);
     at(17);
     say(T("KEEPSAKES "), C_CYAN);
@@ -654,12 +659,12 @@ void talk_draw(void)
     s->palette_ptr = XRAM_FACE_PAL;
 
     txt_str(9, 5, PERSON_NAMES[who], C_GOLD, C_PANEL);
-    txt_str(9, 6, words->title, C_GREY, C_PANEL);
+    txt_str(9, 6, words.title, C_GREY, C_PANEL);
     cx = 9;
     cy = 8;
     say(T("STANDING  "), C_CYAN);
     say_level(who);
-    if (trusts(who)) txt_str(9, 10, words->favour, C_GOLD, C_PANEL);
+    if (trusts(who)) txt_str(9, 10, words.favour, C_GOLD, C_PANEL);
 
     if (page == PG_NEWS) {
         draw_news();
@@ -668,10 +673,18 @@ void talk_draw(void)
     } else if (page == PG_GIFT) {
         draw_gift();
     } else {
-        txt_str(1, 13, words->says[0], C_WHITE, C_PANEL);
-        txt_str(1, 14, words->says[1], C_WHITE, C_PANEL);
+        txt_str(1, 13, words.says[0], C_WHITE, C_PANEL);
+        txt_str(1, 14, words.says[1], C_WHITE, C_PANEL);
         draw_job();
     }
+}
+
+/* The story's words, and the empty lines under them for port.c to draw */
+void talk_draw_page(void)
+{
+    for (uint8_t r = 13; r < 21; r++)
+        txt_fill(1, r, 38, C_PANEL);
+    story_draw(who);
 }
 
 void talk_draw_row(uint8_t idx, bool sel)
@@ -696,6 +709,7 @@ void talk_draw_row(uint8_t idx, bool sel)
 
 const char *talk_act(uint8_t idx)
 {
+    talk_paged = false;
     switch (line_does(idx)) {
     case DO_GO_ON:
         page = PG_TALK;
@@ -704,12 +718,14 @@ const char *talk_act(uint8_t idx)
         break;
     case DO_STORY: {
         const char *msg = NULL;
+        uint8_t was = who;
         if (story_act(idx, &msg)) {
             page = PG_TALK;
             talk_turned = true;
             if (story_then == THEN_NOTHING) check_more();
-        } else if (story_modal()) {
-            turn_to(story_who(who));
+        } else {
+            if (story_modal()) turn_to(story_who(who));
+            talk_paged = (who == was);
         }
         return msg;
     }
@@ -721,6 +737,7 @@ const char *talk_act(uint8_t idx)
         g_voy.job = offer;
         g_voy.job.due = (job_kind() == JOB_HUNT) ? g_voy.kills : g_voy.stardate + offer.time;
         ach_check_all();
+        port_save_soon();
         sfx_play(SFX_TRADE, SFX_PRI_EVENT);
         return T("JOB TAKEN");
     case DO_GIVE:
@@ -748,6 +765,7 @@ const char *talk_act(uint8_t idx)
         sfx_play(SFX_DENY, SFX_PRI_LOW);
         job_fail(-2);
         make_offer();
+        port_save_soon();
         event = EV_GAVE_UP;
         page = PG_NEWS;
         break;

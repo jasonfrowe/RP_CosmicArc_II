@@ -26,6 +26,23 @@ static uint8_t pt_tier = 0;
 static uint8_t pt_cls = 0;
 static const char *pt_msg = NULL;
 
+/* A save holds everything up, the music too, while the drive writes. So it waits until no
+ * button's been pressed for a while: many trades make one save. Leaving saves at once. */
+#define SAVE_WAIT 45 /* frames */
+static uint8_t pt_save_in;
+static bool pt_changed; /* the numbers on the screen are old */
+
+void port_save_soon(void)
+{
+    pt_save_in = SAVE_WAIT;
+}
+
+static void save_now(void)
+{
+    pt_save_in = 0;
+    save_write(g_save_slot);
+}
+
 static const char COMM_NAMES[3][10] = { "FUEL ORE", "ORGANICS", "EQUIPMENT" };
 static const uint16_t    COMM_BASE[3]  = { 20, 30, 50 };
 static const uint8_t     TIER_BUY_K[4] = { 75, 84, 94, 103 };
@@ -93,14 +110,25 @@ static void turn_to(uint8_t tab)
 static bool leave(void)
 {
     talk_thief();
-    save_write(g_save_slot);
+    save_now();
     sfx_play(SFX_LAUNCH, SFX_PRI_EVENT);
     return true;
 }
 
-static void set_msg(const char *m)
+/* What was asked for can't be done, or has been */
+static void deny(const char *m)
 {
     pt_msg = m;
+    sfx_play(SFX_DENY, SFX_PRI_LOW);
+}
+
+static void done(const char *m, uint8_t sfx)
+{
+    pt_msg = m;
+    pt_changed = true;
+    ach_check_all();
+    port_save_soon();
+    sfx_play(sfx, SFX_PRI_EVENT);
 }
 
 static void port_draw_row(uint8_t idx)
@@ -198,6 +226,37 @@ static uint8_t rumour_sector(void)
     return g_voy.relic_sec;
 }
 
+static void draw_message(void)
+{
+    uint8_t row = (pt_tab == TAB_TALK) ? 25 : 24;
+    txt_fill(1, row, 38, C_PANEL);
+    txt_fill(1, row + 1, 38, C_PANEL);
+    if (pt_msg)
+        txt_str(2, row, pt_msg, C_GOLD, C_PANEL);
+    else
+        txt_str(2, row, save_failed ? T("WELCOME") : T("GAME AUTO-SAVED ON DOCKING"), C_GREEN, C_PANEL);
+    if (save_failed)
+        txt_str(2, row + 1, T("GAME NOT SAVED! CHECK THE DRIVE"), C_RED, C_PANEL);
+}
+
+/* All that a trade changes, but for the message */
+static void draw_numbers(void)
+{
+    pt_changed = false;
+    txt_num(29, 1, g_voy.credits, 6, C_WHITE, C_PANEL);
+    if (pt_tab == TAB_YARD) {
+        txt_num(8, 16, g_voy.energy, 3, C_GREEN, C_PANEL);
+        txt_num(12, 16, voy_hull_max(), 3, C_WHITE, C_PANEL);
+        txt_num(26, 16, voy_holds_used(), 2, C_CYAN, C_PANEL);
+        txt_num(29, 16, voy_holds_max(), 2, C_WHITE, C_PANEL);
+    } else if (pt_tab == TAB_BANK) {
+        txt_num(20, 8, g_voy.bank, 6, C_GREEN, C_PANEL);
+    }
+    uint8_t n = tab_lines();
+    for (uint8_t i = 0; i < n; i++)
+        port_draw_row(i);
+}
+
 static void port_draw(void)
 {
     spr_hide_all();
@@ -206,7 +265,6 @@ static void port_draw(void)
     txt_str(2, 1, T("STARPORT - SECTOR "), C_GOLD, C_PANEL);
     txt_num(20, 1, (uint32_t)(g_voy.sector + 1), 2, C_WHITE, C_PANEL);
     txt_str(25, 1, T("CR:$"), C_GOLD, C_PANEL);
-    txt_num(29, 1, g_voy.credits, 6, C_WHITE, C_PANEL);
 
     /* Tabs */
     static const char tnames[5][6] = { "TRADE", "BIO", "YARD", "TALK", "BANK" };
@@ -243,33 +301,20 @@ static void port_draw(void)
         }
     } else if (pt_tab == 2) {
         txt_str(2, 16, T("HULL: "), C_GREY, C_PANEL);
-        txt_num(8, 16, g_voy.energy, 3, C_GREEN, C_PANEL);
         txt_put(11, 16, '/', C_DIM, C_PANEL);
-        txt_num(12, 16, voy_hull_max(), 3, C_WHITE, C_PANEL);
         txt_str(19, 16, T("HOLDS: "), C_GREY, C_PANEL);
-        txt_num(26, 16, voy_holds_used(), 2, C_CYAN, C_PANEL);
         txt_put(28, 16, '/', C_DIM, C_PANEL);
-        txt_num(29, 16, voy_holds_max(), 2, C_WHITE, C_PANEL);
     } else if (talk) {
         talk_draw();
     } else {
         txt_str(2, 6, T("SAFE SPACE BANK (KEPT IF ARK LOST)"), C_GOLD, C_PANEL);
         txt_str(2, 8, T("SAVINGS BALANCE: $"), C_GREY, C_PANEL);
-        txt_num(20, 8, g_voy.bank, 6, C_GREEN, C_PANEL);
     }
 
-    uint8_t n = tab_lines();
-    for (uint8_t i = 0; i < n; i++)
-        port_draw_row(i);
+    draw_numbers();
 
-    /* Status / Message box */
     txt_box(0, foot, 40, 5, C_CYAN, C_PANEL);
-    if (pt_msg)
-        txt_str(2, foot + 2, pt_msg, C_GOLD, C_PANEL);
-    else
-        txt_str(2, foot + 2, save_failed ? T("WELCOME") : T("GAME AUTO-SAVED ON DOCKING"), C_GREEN, C_PANEL);
-    if (save_failed)
-        txt_str(2, foot + 3, T("GAME NOT SAVED! CHECK THE DRIVE"), C_RED, C_PANEL);
+    draw_message();
 
     if (modal)
         txt_center(29, g_voy.story < ST_LENS ? T("A:GO ON   B:SKIP") : T("A:GO ON"), C_DIM, C_TRANS);
@@ -318,7 +363,7 @@ static void after_scene(void)
     case SCENE_BASKET:
         story_end();
         talk_home();
-        save_write(g_save_slot);
+        save_now();
         /* fall through */
     default:
         show_port(TAB_TRADE);
@@ -367,7 +412,7 @@ __attribute__((noinline)) void port_enter(void)
     bool news = talk_dock();
 
     /* Auto-save on docking */
-    save_write(g_save_slot);
+    save_now();
 
     if (!news && story_home()) {
         music_play("ROM:Title.vgm");
@@ -380,6 +425,13 @@ __attribute__((noinline)) void port_enter(void)
 
 __attribute__((noinline)) bool port_update(void)
 {
+    if (in_pressed) {
+        if (pt_save_in) port_save_soon();
+    } else if (pt_save_in && --pt_save_in == 0) {
+        bool failed = save_failed;
+        save_now();
+        if (save_failed != failed && pt_scene == SCENES) draw_message();
+    }
     if (pt_scene != SCENES) {
         if (scene_update()) after_scene();
         return false;
@@ -422,29 +474,30 @@ __attribute__((noinline)) bool port_update(void)
     } else if (pt_tab == 1 && (in_pressed & IN_X) && pt_sel < NUM_SPECIES) {
         /* Keep 1 specimen for manifest */
         if (g_voy.stasis[pt_sel] == 0) {
-            set_msg(T("NONE IN STASIS"));
-            sfx_play(SFX_DENY, SFX_PRI_LOW);
+            deny(T("NONE IN STASIS"));
         } else if (g_voy.keep[pt_sel] >= 2) {
-            set_msg(T("MANIFEST PAIR ALREADY COMPLETE"));
-            sfx_play(SFX_DENY, SFX_PRI_LOW);
+            deny(T("MANIFEST PAIR ALREADY COMPLETE"));
         } else {
             g_voy.stasis[pt_sel]--;
             g_voy.keep[pt_sel]++;
-            ach_check_all();
-            save_write(g_save_slot);
-            set_msg(T("SPECIMEN KEPT IN ARK MANIFEST!"));
-            sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+            done(T("SPECIMEN KEPT IN ARK MANIFEST!"), SFX_TRADE);
         }
-        port_draw();
+        if (pt_changed) draw_numbers();
+        draw_message();
     } else if (in_pressed & IN_A) {
         if (pt_sel == n - 1 && !(pt_tab == TAB_TALK && talk_modal()))
             return leave();
+        bool whole = false;
         if (pt_tab == TAB_TALK) {
-            set_msg(talk_act(pt_sel));
+            pt_msg = talk_act(pt_sel);
+            whole = !talk_paged;
+            if (talk_paged) {
+                talk_draw_page();
+                pt_changed = true;
+            }
             if (pt_sel >= tab_lines() || talk_turned) pt_sel = 0;
             talk_turned = false;
             if (story_then != THEN_NOTHING) {
-                save_write(g_save_slot);
                 after_story();
                 if (pt_scene != SCENES) return false;
             }
@@ -453,9 +506,8 @@ __attribute__((noinline)) bool port_update(void)
             g_voy.relic_buyer = BUYER_PORT;
             g_voy.credits += RELIC_PAY;
             pt_sel = 0;
-            ach_check_all();
-            set_msg(T("RELIC SOLD, FOR $5000"));
-            sfx_play(SFX_FANFARE, SFX_PRI_EVENT);
+            whole = true; /* a line fewer */
+            done(T("RELIC SOLD, FOR $5000"), SFX_FANFARE);
         } else if (pt_tab == 0) {
             uint8_t c = pt_sel;
             bool sells = (pt_cls & (1u << c)) != 0;
@@ -463,124 +515,104 @@ __attribute__((noinline)) bool port_update(void)
             uint8_t *qty = comm_qty_ptr(c);
             if (sells) {
                 if (g_voy.port_stock[pt_pidx][c] == 0) {
-                    set_msg(T("SOLD OUT AT THIS PORT"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("SOLD OUT AT THIS PORT"));
                 } else if (!voy_has_hold_room()) {
-                    set_msg(T("CARGO HOLDS FULL"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("CARGO HOLDS FULL"));
                 } else if (g_voy.credits < pr) {
-                    set_msg(T("NOT ENOUGH CREDITS"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("NOT ENOUGH CREDITS"));
                 } else {
                     g_voy.credits -= pr;
                     (*qty)++;
                     g_voy.port_stock[pt_pidx][c]--;
-                    ach_check_all();
-                    set_msg(T("PURCHASED 1 UNIT"));
-                    sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+                    done(T("PURCHASED 1 UNIT"), SFX_TRADE);
                 }
             } else {
                 if (*qty == 0) {
-                    set_msg(T("NONE IN CARGO HOLDS"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("NONE IN CARGO HOLDS"));
                 } else if (g_voy.port_stock[pt_pidx][c] >= PT_FULL) {
-                    set_msg(T("PORT WANTS NO MORE"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("PORT WANTS NO MORE"));
                 } else {
                     (*qty)--;
                     g_voy.credits += pr;
                     g_voy.port_stock[pt_pidx][c]++;
                     if (g_voy.sold_goods < 255) g_voy.sold_goods++;
-                    ach_check_all();
-                    set_msg(T("SOLD 1 UNIT"));
-                    sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+                    done(T("SOLD 1 UNIT"), SFX_TRADE);
                 }
             }
         } else if (pt_tab == 1) {
             uint8_t sp = pt_sel;
             if (g_voy.stasis[sp] == 0) {
-                set_msg(T("NONE OF THAT SPECIES IN STASIS"));
-                sfx_play(SFX_DENY, SFX_PRI_LOW);
+                deny(T("NONE OF THAT SPECIES IN STASIS"));
             } else {
                 uint16_t pay = bio_bounty(sp);
                 g_voy.stasis[sp]--;
                 g_voy.credits += pay;
                 if (g_voy.port_glut[pt_pidx] < 8) g_voy.port_glut[pt_pidx]++;
-                ach_check_all();
-                set_msg(T("BOUNTY COLLECTED!"));
-                sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+                done(T("BOUNTY COLLECTED!"), SFX_TRADE);
             }
         } else if (pt_tab == 2) {
             if (pt_sel == 0) {
                 uint8_t mx = voy_hull_max();
                 if (g_voy.energy >= mx) {
-                    set_msg(T("ENERGY ALREADY FULL"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("ENERGY ALREADY FULL"));
                 } else {
                     uint8_t rate = repair_price();
                     uint8_t need = (uint8_t)(mx - g_voy.energy);
                     uint32_t can = g_voy.credits / rate;
                     if (can == 0) {
-                        set_msg(T("NOT ENOUGH CREDITS"));
-                        sfx_play(SFX_DENY, SFX_PRI_LOW);
+                        deny(T("NOT ENOUGH CREDITS"));
                     } else {
                         uint8_t buy = (can < need) ? (uint8_t)can : need;
                         g_voy.energy += buy;
                         g_voy.credits -= (uint32_t)buy * rate;
-                        set_msg(T("ARK ENERGY RECHARGED"));
-                        sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+                        done(T("ARK ENERGY RECHARGED"), SFX_TRADE);
                     }
                 }
             } else if (pt_sel == 1) {
                 if (g_voy.u_hull >= EN_UPS_MAX) {
-                    set_msg(T("HULL ALREADY MAXED"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("HULL ALREADY MAXED"));
                 } else if (g_voy.credits < HULL_COST) {
-                    set_msg(T("NOT ENOUGH CREDITS"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("NOT ENOUGH CREDITS"));
                 } else {
                     g_voy.credits -= HULL_COST;
                     g_voy.u_hull++;
                     g_voy.energy += EN_STEP;
-                    ach_check_all();
-                    set_msg(T("HULL UPGRADED (+5 MAX EN)"));
-                    sfx_play(SFX_FANFARE, SFX_PRI_EVENT);
+                    done(T("HULL UPGRADED (+5 MAX EN)"), SFX_FANFARE);
                 }
             } else if (pt_sel == 2) {
                 if (g_voy.u_holds >= 2) {
-                    set_msg(T("CARGO HOLDS ALREADY MAXED"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("CARGO HOLDS ALREADY MAXED"));
                 } else if (g_voy.credits < HOLDS_COST) {
-                    set_msg(T("NOT ENOUGH CREDITS"));
-                    sfx_play(SFX_DENY, SFX_PRI_LOW);
+                    deny(T("NOT ENOUGH CREDITS"));
                 } else {
                     g_voy.credits -= HOLDS_COST;
                     g_voy.u_holds++;
-                    ach_check_all();
-                    set_msg(T("CARGO HOLDS EXPANDED (+5)"));
-                    sfx_play(SFX_FANFARE, SFX_PRI_EVENT);
+                    done(T("CARGO HOLDS EXPANDED (+5)"), SFX_FANFARE);
                 }
             }
         } else if (pt_tab == TAB_BANK) {
             if (pt_sel == 0 && g_voy.credits >= 100u) {
                 g_voy.credits -= 100u; g_voy.bank += 100u;
-                set_msg(T("DEPOSITED $100")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+                done(T("DEPOSITED $100"), SFX_TRADE);
             } else if (pt_sel == 1 && g_voy.credits > 0) {
                 g_voy.bank += g_voy.credits; g_voy.credits = 0;
-                set_msg(T("DEPOSITED ALL CREDITS")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+                done(T("DEPOSITED ALL CREDITS"), SFX_TRADE);
             } else if (pt_sel == 2 && g_voy.bank >= 100u) {
                 g_voy.bank -= 100u; g_voy.credits += 100u;
-                set_msg(T("WITHDREW $100")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+                done(T("WITHDREW $100"), SFX_TRADE);
             } else if (pt_sel == 3 && g_voy.bank > 0) {
                 g_voy.credits += g_voy.bank; g_voy.bank = 0;
-                set_msg(T("WITHDREW ALL SAVINGS")); sfx_play(SFX_TRADE, SFX_PRI_EVENT);
+                done(T("WITHDREW ALL SAVINGS"), SFX_TRADE);
             } else {
-                set_msg(T("INSUFFICIENT FUNDS")); sfx_play(SFX_DENY, SFX_PRI_LOW);
+                deny(T("INSUFFICIENT FUNDS"));
             }
-            ach_check_all();
         }
-        save_write(g_save_slot);
-        port_draw();
+        if (whole) {
+            port_draw();
+        } else {
+            if (pt_changed) draw_numbers();
+            draw_message();
+        }
     }
     return false;
 }

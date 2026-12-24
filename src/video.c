@@ -41,6 +41,12 @@ static void write_mode1_cfg(uint16_t addr, int16_t y, int16_t w, int16_t h, uint
 
 static mode1_4bpp_data_t txt_row_tmp[TXT_COLS];
 
+/* The 40x30 text screen is drawn here. Each video_commit() sends what was drawn since the last,
+ * from txt_lo up to txt_hi in each row, so a screen cleared and drawn again never shows half done. */
+static mode1_4bpp_data_t txt_buf[TXT_ROWS][TXT_COLS];
+static uint8_t txt_lo[TXT_ROWS], txt_hi[TXT_ROWS];
+static bool txt_dirty;
+
 static void init_starfield_map(void)
 {
     /* Deterministic pleasing starfield across 40x30 tiles */
@@ -140,23 +146,20 @@ static void __attribute__((noinline)) set_bg_cfg(mode2_config_t *c, uint16_t add
     xram0_write(addr, c, sizeof(*c));
 }
 
-static void move_txt(int16_t y)
-{
-    xram0_poke16((uint16_t)(XRAM_TXT_CONFIG + offsetof(mode1_config_t, y_pos_px)), (uint16_t)y);
-}
-
 /* The new screen stays off until the next video_commit(), so that the caller has filled its
  * maps by then: shown at once, the last screen's map would be drawn in the new one's tiles. */
 void video_set_mode(vid_mode_t mode, uint8_t world_idx)
 {
     spr_hide_all();
     coming = mode;
-    if (mode == shown && mode == VID_MODE_MENU) {
-        move_txt(SCREEN_H); /* only the text changes: the stars stay */
-        return;
+    if (mode == shown && mode == VID_MODE_MENU)
+        return; /* only the text changes */
+    if ((shown == VID_MODE_MENU && mode == VID_MODE_CHART) || (shown == VID_MODE_CHART && mode == VID_MODE_MENU)) {
+        /* Neither draws in what the other shows: the old one stays up until the new one is ready */
+    } else {
+        xreg_vga_canvas(CANVAS_320X240); /* turns every plane off */
+        shown = VID_MODE_NONE;
     }
-    xreg_vga_canvas(CANVAS_320X240); /* turns every plane off */
-    shown = VID_MODE_NONE;
     msg_clear();
 
     if (mode != VID_MODE_PLANET) {
@@ -246,8 +249,23 @@ void video_twinkle_stars(uint8_t frame)
     xram0_write((uint16_t)(PAL_ADDR(PAL_SPACE_BG) + 9u * 2u), c, sizeof(c));
 }
 
+static void txt_send(void)
+{
+    uint16_t to = XRAM_TXT;
+    for (uint8_t r = 0; r < TXT_ROWS; r++, to += sizeof(txt_buf[0])) {
+        uint8_t lo = txt_lo[r], hi = txt_hi[r];
+        if (lo >= hi) continue;
+        xram0_write((uint16_t)(to + lo * 2u), &txt_buf[r][lo], (uint16_t)((hi - lo) * 2u));
+        txt_lo[r] = TXT_COLS;
+        txt_hi[r] = 0;
+    }
+    txt_dirty = false;
+}
+
 void video_commit(void)
 {
+    if (txt_dirty)
+        txt_send();
     if (spr_dirty) {
         xram0_write(XRAM_SPR, spr, sizeof(spr));
         spr_dirty = false;
@@ -260,9 +278,11 @@ void video_commit(void)
         scroll_dirty = false;
     }
     if (coming != VID_MODE_NONE) {
-        if (coming != shown)
+        if (coming != shown) {
+            if (shown != VID_MODE_NONE)
+                xreg_vga_canvas(CANVAS_320X240);
             show_planes(coming);
-        move_txt(0);
+        }
         shown = coming;
         coming = VID_MODE_NONE;
     }
@@ -318,54 +338,77 @@ void spr_place(uint8_t idx, uint16_t img_addr, uint8_t pal, uint8_t wh,
 
 static void fmt_u32(char *buf, uint32_t val, uint8_t width)
 {
-    buf[width] = '\0';
-    for (int8_t i = (int8_t)width - 1; i >= 0; i--) {
-        buf[i] = (char)('0' + (val % 10u));
-        val /= 10u;
+    /* By subtracting: a 32-bit division for each digit was most of the work of a screen */
+    static const uint32_t tens[10] = {
+        1000000000u, 100000000u, 10000000u, 1000000u, 100000u, 10000u, 1000u, 100u, 10u, 1u
+    };
+    for (uint8_t i = 0; i < 10; i++) {
+        char c = '0';
+        while (val >= tens[i]) {
+            val -= tens[i];
+            c++;
+        }
+        if (i >= (uint8_t)(10 - width)) *buf++ = c;
     }
+    *buf = '\0';
 }
 
 /* ------------------------------------------------------------------ */
-/* Fullscreen 40x30 text (VID_MODE_MENU) - direct incremental XRAM    */
+/* Fullscreen 40x30 text, into txt_buf                                */
 /* ------------------------------------------------------------------ */
 
-void txt_fill(uint8_t col, uint8_t row, uint8_t w, uint8_t bg)
+/* The cells from col on in a row, w of which are about to be written */
+static mode1_4bpp_data_t *__attribute__((noinline)) txt_cells(uint8_t col, uint8_t row, uint8_t w)
+{
+    uint8_t end = (uint8_t)(col + w);
+    if (col < txt_lo[row]) txt_lo[row] = col;
+    if (end > txt_hi[row]) txt_hi[row] = end;
+    txt_dirty = true;
+    return &txt_buf[row][col];
+}
+
+static void __attribute__((noinline)) txt_run(uint8_t col, uint8_t row, uint8_t w, uint8_t ch, uint8_t fg, uint8_t bg)
 {
     if (row >= TXT_ROWS || col >= TXT_COLS) return;
     if ((uint8_t)(col + w) > TXT_COLS) w = (uint8_t)(TXT_COLS - col);
-    for (uint8_t i = 0; i < w; i++)
-        put_cell(&txt_row_tmp[i], ' ', C_WHITE, bg);
-    xram0_write((uint16_t)(XRAM_TXT + ((uint16_t)row * TXT_COLS + col) * 2u), txt_row_tmp, (uint16_t)w * 2u);
+    if (!w) return;
+    uint8_t *p = (uint8_t *)txt_cells(col, row, w);
+    uint8_t ink = (uint8_t)((bg << 4) | (fg & 0x0Fu));
+    w <<= 1;
+    for (uint8_t i = 0; i < w; i += 2) {
+        p[i] = ch;
+        p[(uint8_t)(i + 1)] = ink;
+    }
+}
+
+void txt_fill(uint8_t col, uint8_t row, uint8_t w, uint8_t bg)
+{
+    txt_run(col, row, w, ' ', C_WHITE, bg);
 }
 
 void txt_clear(uint8_t bg)
 {
-    for (uint8_t c = 0; c < TXT_COLS; c++)
-        put_cell(&txt_row_tmp[c], ' ', C_WHITE, bg);
     for (uint8_t r = 0; r < TXT_ROWS; r++)
-        xram0_write((uint16_t)(XRAM_TXT + (uint16_t)r * TXT_COLS * 2u), txt_row_tmp, sizeof(txt_row_tmp));
+        txt_fill(0, r, TXT_COLS, bg);
 }
 
 void txt_put(uint8_t col, uint8_t row, uint8_t ch, uint8_t fg, uint8_t bg)
 {
-    if (col < TXT_COLS && row < TXT_ROWS) {
-        uint16_t cell = (uint16_t)ch | ((uint16_t)(((bg & 0x0Fu) << 4) | (fg & 0x0Fu)) << 8);
-        xram0_poke16((uint16_t)(XRAM_TXT + ((uint16_t)row * TXT_COLS + col) * 2u), cell);
-    }
+    if (col < TXT_COLS && row < TXT_ROWS)
+        put_cell(txt_cells(col, row, 1), ch, fg, bg);
 }
 
 void txt_str(uint8_t col, uint8_t row, const char *s, uint8_t fg, uint8_t bg)
 {
-    if (row >= TXT_ROWS) return;
-    uint8_t n = 0;
-    uint8_t c0 = col;
-    while (*s && col < TXT_COLS) {
-        put_cell(&txt_row_tmp[n++], (uint8_t)*s++, fg, bg);
-        col++;
-    }
-    if (n > 0) {
-        xram0_write((uint16_t)(XRAM_TXT + ((uint16_t)row * TXT_COLS + c0) * 2u),
-                    txt_row_tmp, (uint16_t)n * 2u);
+    if (row >= TXT_ROWS || col >= TXT_COLS) return;
+    uint8_t n = 0, room = (uint8_t)(TXT_COLS - col);
+    while (n < room && s[n]) n++;
+    if (!n) return;
+    uint8_t *p = (uint8_t *)txt_cells(col, row, n);
+    uint8_t ink = (uint8_t)((bg << 4) | (fg & 0x0Fu));
+    for (uint8_t i = 0, at = 0; i < n; i++) {
+        p[at++] = (uint8_t)s[i];
+        p[at++] = ink;
     }
 }
 
@@ -386,19 +429,12 @@ void txt_num(uint8_t col, uint8_t row, uint32_t val, uint8_t width, uint8_t fg, 
 void txt_box(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t fg, uint8_t bg)
 {
     if (w < 2 || h < 2) return;
-    txt_put(x, y, 218, fg, bg);                 /* top-left */
-    txt_put(x + w - 1, y, 191, fg, bg);         /* top-right */
-    txt_put(x, y + h - 1, 192, fg, bg);         /* bot-left */
-    txt_put(x + w - 1, y + h - 1, 217, fg, bg); /* bot-right */
-    for (uint8_t c = 1; c < w - 1; c++) {
-        txt_put(x + c, y, 196, fg, bg);
-        txt_put(x + c, y + h - 1, 196, fg, bg);
-    }
-    for (uint8_t r = 1; r < h - 1; r++) {
-        txt_put(x, y + r, 179, fg, bg);
-        txt_put(x + w - 1, y + r, 179, fg, bg);
-        for (uint8_t c = 1; c < w - 1; c++)
-            txt_put(x + c, y + r, ' ', fg, bg);
+    uint8_t right = (uint8_t)(x + w - 1), last = (uint8_t)(y + h - 1);
+    for (uint8_t r = y; r <= last; r++) {
+        bool top = (r == y), edge = top || r == last;
+        txt_run((uint8_t)(x + 1), r, (uint8_t)(w - 2), edge ? 196 : ' ', fg, bg);
+        txt_put(x, r, top ? 218 : (edge ? 192 : 179), fg, bg);
+        txt_put(right, r, top ? 191 : (edge ? 217 : 179), fg, bg);
     }
 }
 

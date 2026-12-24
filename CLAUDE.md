@@ -18,7 +18,7 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 - `python3 tests/run.py` (a few seconds): before every commit to the game. All must pass. A new feature or a fixed bug
   gets a test: `tests/<name>.txt`, whose commands are explained at the top of run.py; saves are tested in
   `tests/saves.py`, rules that need many tries in `tests/rules.py`, people and
-  jobs in `tests/jobs.py`, the story in `tests/chapters.py`. Look at the pictures too (`--out DIR`).
+  jobs in `tests/jobs.py`, the story in `tests/chapters.py`, the text screens' speed and drawing in `tests/menus.py`. Look at the pictures too (`--out DIR`).
 - `python3 tools/playtest.py SCRIPT.txt [--out DIR]` for one look.
 - The title remembers its cursor, and the map builds its menu on entry: after poking `voy.sector`, leave the map
   (to the achievements, say) and come back.
@@ -42,6 +42,9 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 ## Screen and sound
 - **`video_set_mode()` shows nothing until the next `video_commit()`.** Call it first, then fill the maps and the text in the
   same frame's work: shown earlier, the last screen's map appears in the new one's tiles.
+- **`txt_*` draw into RAM (`txt_buf`)**, and `video_commit()` sends what they touched: a screen may be cleared and drawn again without
+  a flash. It still costs time, so redraw only what changed (port.c: `draw_message()`, `draw_numbers()`, `talk_draw_page()`).
+- `music_update()` catches up after a slow frame, by 8 frames at most.
 - Music has all nine channels of the OPL2 (the tracks use 0-5). `sfx_play(id, priority)`: effects are on the PSG, in four
   lanes (`gen/sfx_ids.h`), and the big moments are samples on the PCM device, one at a time. As in MegaGammaForce.
 - `music/pcm/*.wav` may be edited or replaced by the user: `gen_sfx.py` keeps those there unless given `--pcm`.
@@ -63,6 +66,8 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
 ## Saves (`src/save.h`)
 - Three slots, `SAVE:ca2_s<N>.dat`: a header (mark, version, size, checksum), then `voyage_t`. Written as `.new`, then
   renamed over the old.
+- **A save stops everything while the drive writes**, which the emulator doesn't show. At a port call `port_save_soon()`, and only when
+  something changed: it saves once no button's been pressed for 45 frames. Undocking saves at once.
 - **Add fields to `voyage_t` only at its end**, raise `SAVE_VERSION`, set them for older voyages in `upgrade()`
   (saveload.c), and add a save of the version before to the tests.
 - **Only the galaxy's seed is saved.** Never change what an existing `GX_GEN_*` makes from a seed: add a new generator,

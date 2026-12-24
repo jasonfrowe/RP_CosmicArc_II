@@ -10,6 +10,7 @@
 
 static vgm_player_t player;
 static const char *current;
+#define CATCH_UP 8 /* frames of the tune played at once, at most, after a slow one */
 static bool once; /* stop at the end instead of looping */
 
 void music_init(void)
@@ -49,12 +50,13 @@ void music_play_once(const char *path)
     once = true;
 }
 
-void music_update(void)
+void music_update(uint8_t frames)
 {
     bool ended = false;
     if (player.fd < 0)
         return;
-    vgm_update(&player, 735u, &ended);
+    if (frames > CATCH_UP) frames = CATCH_UP;
+    vgm_update(&player, 735u * frames, &ended);
     if (ended && (once || !vgm_restart(&player)))
         music_stop();
 }

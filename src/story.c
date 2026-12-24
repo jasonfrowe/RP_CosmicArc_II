@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include "overlay.h"
 #include "people.h"
+#include "port.h"
 #include "sfx.h"
 #include "story.h"
 #include "story_gen.h"
@@ -229,6 +230,7 @@ static bool act_deal(uint8_t idx, const char **msg)
             return false;
         }
         g_voy.credits -= p;
+        port_save_soon();
         sfx_play(SFX_TRADE, SFX_PRI_EVENT);
         if (deal == DEAL_LENS) {
             g_voy.story = ST_LENS;
@@ -245,6 +247,7 @@ static bool act_deal(uint8_t idx, const char **msg)
             return false;
         }
         g_voy.credits += 10000u;
+        port_save_soon();
         g_voy.relic_state = 2;
         g_voy.relic_buyer = BUYER_ZILL;
         ach_check_all();
@@ -280,6 +283,7 @@ bool story_act(uint8_t idx, const char **msg)
         } else {
             sfx_play(SFX_FANFARE, SFX_PRI_EVENT);
             if (moment != MOMENT_LENS) g_voy.story++;
+            port_save_soon();
         }
     }
     showing = SH_MOMENT;
