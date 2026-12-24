@@ -3,7 +3,7 @@
 ## State
 - **2.0 is on `main`** (merged 2026-12-23), so the web player has it. `docs/PORT_2.0.md` was the plan; all of it is done. The
   GitHub release `V2.0` has the ROM from before the faster text screens. 1.0 is `V1.0`.
-- **2.0.1** is what's on `main` now: all of the below. Its release, `V2.0.1`, was drafted on GitHub 2026-12-23 for the user to publish.
+- **2.1** is what's on `main` now: all of the below. Its release, `V2.1`, was published 2026-12-23.
 - **Section 0 is done** (SDK 0.46, overlays, save format), and the user has played it.
 - **Sections A and B are done**: the 7800's rules. The user has played them, and likes them.
 - **Sound** is on the OPL2 (music), PSG and PCM (effects), as in MegaGammaForce.
@@ -39,8 +39,8 @@
 - The story's pace: how long it takes to be trusted by Oma Brisk, Tender Six and Dr Quill, whom it waits for.
 
 ## Notes
-- **`GX_GEN_2` and save version 4 are out in 2.0, and version 5 in 2.0.1:** none may change now. `tests/galaxies_2.json` holds the first
-  to it; before version 6, make a `voyages_5.sav` with 2.0.1's own ROM.
+- **`GX_GEN_2` and save version 4 are out in 2.0, and version 5 in 2.1:** none may change now. `tests/galaxies_2.json` holds the first
+  to it; before version 6, make a `voyages_5.sav` with 2.1's own ROM.
 - `tools/make_manual.py --shots` makes the manual's pictures and PDF again (Chrome); `tools/playtest.py docs` the README's.
 - The 7800's BLINKERS and BURROWERS are SKITTERS and DODGERS here. `story/people.txt` and `story/story.txt` are
   copies of its, with that one change.
