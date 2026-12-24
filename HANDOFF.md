@@ -2,7 +2,8 @@
 
 ## State
 - **2.0 is on `main`** (merged 2026-12-23), so the web player has it. `docs/PORT_2.0.md` was the plan; all of it is done. The
-  GitHub release `V2.0` is out, with the ROM from before the faster text screens. 1.0 is `V1.0`.
+  GitHub release `V2.0` has the ROM from before the faster text screens. 1.0 is `V1.0`.
+- **2.0.1** is what's on `main` now: all of the below. Its release, `V2.0.1`, was drafted on GitHub 2026-12-23 for the user to publish.
 - **Section 0 is done** (SDK 0.46, overlays, save format), and the user has played it.
 - **Sections A and B are done**: the 7800's rules. The user has played them, and likes them.
 - **Sound** is on the OPL2 (music), PSG and PCM (effects), as in MegaGammaForce.
@@ -14,23 +15,22 @@
 - **Faster text screens** (2026-12-23): the user found them slow on hardware, flashing the stars and slowing the music. Text is now
   drawn in RAM first, the port redraws only what changed and saves once the player pauses, and the music keeps time. The user has
   tried it on hardware: much better.
-- **On the branch `polish`, not merged** (2026-12-23), for the user to try: battles by the 7800's own numbers (`pirates.asm`), with
+- **The polish** (merged 2026-12-23; the user has played it): battles by the 7800's own numbers (`pirates.asm`), with
   every raider before the first gunship; alien raiders, gunships and seekers, a plated Ark
   like the story pictures', a saucer for the fighter and shuttle, and rocks that tumble, all rendered by `gen_art.py`; painted backdrops for space, each region and
   each world; the title's name drawn, not typed. XRAM is full. The user has
   tried the first of it on hardware (before the new ships): much nicer, and no slowdowns.
-- Also on `polish`: a pause (START) with QUIT TO TITLE, instead of B on the map; a bomber of its own shape and colours; a new tractor
+- A pause (START) with QUIT TO TITLE, instead of B on the map; a bomber of its own shape and colours; a new tractor
   beam, light from the Ark's bay for the ladder, and a bubble for what the shuttle carries.
-- Also on `polish`: new music, nine tunes (Port, Story, Harsh for RUBRA/UMBRA/TOXIS, and Lost are new) from `tools/songs.py`. It was made by
+- New music: nine tunes (Port, Story, Harsh for RUBRA/UMBRA/TOXIS, and Lost are new) from `tools/songs.py`. It was made by
   numbers, never heard by its maker: the user's ear has the last word. The title has one VOYAGES item instead of NEW and CONTINUE.
 - Bounties fall by species, not all together (the user's wish; the 7800 still has one count a port). Save version 5.
 - Creatures move by the 7800's rules (`update_creatures_and_crates()`): gliders no longer run from the shuttle.
-- The user hasn't advertised 2.0, and will say when to make a 2.0.1.
 - Room: 21.5K free above a 1 KB stack. Resident 24.4K, slot 17.9K, set by the starport (D), which has the story too.
 - Tests: `tests/run.py`, 41, all passing in the emulator.
 
 ## The user has decided
-- The rules follow the 7800's, so 2 crates a planet. NEW VOYAGE asks before replacing a voyage.
+- The rules follow the 7800's, so 2 crates a planet. The title has one list of voyages.
 - Old saves don't matter much to them. They load anyway, and are tested.
 
 ## To check on hardware
@@ -39,8 +39,8 @@
 - The story's pace: how long it takes to be trusted by Oma Brisk, Tender Six and Dr Quill, whom it waits for.
 
 ## Notes
-- **`GX_GEN_2` and save version 4 are out in 2.0:** neither may change now. `tests/galaxies_2.json` holds the first to it; before
-  version 5, make a `voyages_4.sav` with 2.0's own ROM.
+- **`GX_GEN_2` and save version 4 are out in 2.0, and version 5 in 2.0.1:** none may change now. `tests/galaxies_2.json` holds the first
+  to it; before version 6, make a `voyages_5.sav` with 2.0.1's own ROM.
 - `tools/make_manual.py --shots` makes the manual's pictures and PDF again (Chrome); `tools/playtest.py docs` the README's.
 - The 7800's BLINKERS and BURROWERS are SKITTERS and DODGERS here. `story/people.txt` and `story/story.txt` are
   copies of its, with that one change.
