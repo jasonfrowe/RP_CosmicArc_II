@@ -73,7 +73,7 @@ static uint16_t comm_price(uint8_t c)
 static uint16_t bio_bounty(uint8_t sp)
 {
     uint16_t base = (uint16_t)(((30u + 8u * sp) * (2u + pt_tier)) / 2u);
-    uint8_t glut = g_voy.port_glut[pt_pidx];
+    uint8_t glut = g_voy.bio_glut[pt_pidx][sp]; /* only its own kind's */
     bool favour = trusts(pt_who);
     if (glut > 4) glut = 4;
     if (favour && pt_who == WHO_DUVAL) glut = 0; /* they never fall here */
@@ -547,7 +547,7 @@ __attribute__((noinline)) bool port_update(void)
                 uint16_t pay = bio_bounty(sp);
                 g_voy.stasis[sp]--;
                 g_voy.credits += pay;
-                if (g_voy.port_glut[pt_pidx] < 8) g_voy.port_glut[pt_pidx]++;
+                if (g_voy.bio_glut[pt_pidx][sp] < 8) g_voy.bio_glut[pt_pidx][sp]++;
                 done(T("BOUNTY COLLECTED!"), SFX_TRADE);
             }
         } else if (pt_tab == 2) {

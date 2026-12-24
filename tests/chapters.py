@@ -200,7 +200,7 @@ def version_3(rom, out):
         bad.append(f"a voyage of {len(was)} bytes, but the story's at {offset('story')}")
     if not bad and bytes(d[1]) != was:
         bad.append("not the voyage that was saved")
-    if Sav(sav).read(DAT)[:5] != b"CA2V\4":
+    if Sav(sav).read(DAT)[:5] != b"CA2V\5":
         bad.append("not converted")
     return bad
 

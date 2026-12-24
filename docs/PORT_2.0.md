@@ -46,6 +46,7 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
 > get the 7800's ports, planets, nebulae and relic from a new generator (`GX_GEN_2`), 1.0's voyages keep theirs; 2 crates
 > a planet, and the beam lifts one even with full holds, or a planet couldn't be cleared; every galaxy, old ones too, has a
 > SKITTER planet (`g_gx.blink`). VOYAGES has one list of slots: a saved one goes on, an empty one starts anew, X erases (it asks).
+> Selling a creature lowers only its own kind's bounty at that port (`bio_glut`, save version 5): the 7800 lowers them all.
 >
 > Not in this list, but done too: a planet has 2-4 creatures out, never more than are left (all of them, before).
 

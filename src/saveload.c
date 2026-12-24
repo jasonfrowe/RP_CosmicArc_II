@@ -54,6 +54,7 @@ static void upgrade(void)
         g_voy.galaxy_gen = GX_GEN_1X;
     if (file_version < 3)
         memset(g_voy.stand, STAND_NEW, PEOPLE);
+    /* 5's bio_glut starts at 0: what was sold before wasn't counted by kind */
 }
 
 static save_status_t read_slot(uint8_t slot)

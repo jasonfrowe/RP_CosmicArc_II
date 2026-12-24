@@ -92,7 +92,7 @@ def old_voyages(rom, out):
             if dumps[1][OLD_SIZE] != 1:
                 bad.append(f"slot {slot + 1}: galaxy_gen is {dumps[1][OLD_SIZE]}")
             now = Sav(sav).read(f"CA2_S{slot}  DAT")
-            if now[:5] != b"CA2V\4" or now[HEAD:HEAD + OLD_SIZE] != was[slot]:
+            if now[:5] != b"CA2V\5" or now[HEAD:HEAD + OLD_SIZE] != was[slot]:
                 bad.append(f"slot {slot + 1}: not converted")
             if Sav(sav).read(f"CA2_S{slot}  NEW") is not None:
                 bad.append(f"slot {slot + 1}: the new file is still there")

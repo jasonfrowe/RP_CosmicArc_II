@@ -118,7 +118,7 @@ typedef struct {
     uint8_t  stasis[NUM_SPECIES]; /* Unsold creatures in holds */
     uint8_t  keep[NUM_SPECIES];   /* Kept specimens in Ark bays (0..2 each) */
     uint8_t  port_stock[PT_NPORTS][3]; /* Stock per port per commodity (0..15) */
-    uint8_t  port_glut[PT_NPORTS];     /* Recent creature sales at each port */
+    uint8_t  port_glut[PT_NPORTS];     /* Unused since version 5: bio_glut */
     uint8_t  planet_miss[GX_SECTORS];  /* Creatures depleted from each planet */
     uint8_t  visited[GX_SECTORS];      /* Bit 0: visited, Bit 1: seen */
     uint16_t ach_bits;    /* 16 achievement flags */
@@ -145,6 +145,8 @@ typedef struct {
     /* Version 4 */
     uint8_t  story;       /* the step it's at (story.h) */
     uint8_t  relic_buyer; /* BUYER_*: who had the Relic, once relic_state is 2 */
+    /* Version 5 */
+    uint8_t  bio_glut[PT_NPORTS][NUM_SPECIES]; /* each kind of creature sold at each port lately */
 } voyage_t;
 
 /* Rebuilt from voyage.seed on New Game / Continue */

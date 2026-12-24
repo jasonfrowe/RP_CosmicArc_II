@@ -220,9 +220,9 @@ def jobs(rom, out):
         + "tap z 5\nexpect page 0\ntap q 5\ntap e 5\nexpect page 0\nexpect voy.u_hull 4\ntap x 25\nexpect g_mode 1\n"
         + "tap q 15\nexpect g_mode 3\ntap w 5\nexpect ac_sel 16\nshot \"{out}/achieve.png\"\ntap a 5\nexpect ac_sel 17\ntap s 5\nexpect ac_sel 1\n",
         # the favours at a port: a quarter more, half price, and no glut
-        "bounty": credits + dock(p[ZILL], f"voy.stand+{ZILL} 14", "voy.stasis 1 0 0 0 0 0", "voy.port_glut 0 0 0 0 0 0 0 0 0 0 0")
+        "bounty": credits + dock(p[ZILL], f"voy.stand+{ZILL} 14", "voy.stasis 1 0 0 0 0 0", "voy.bio_glut" + " 0" * 66)
         + "tap e 8\ntap z 5\n" + money((30 * (2 + v.tier[p[ZILL]]) // 2) * 5 // 4),
-        "glut": credits + dock(p[DUVAL], f"voy.stand+{DUVAL} 14", "voy.stasis 1 0 0 0 0 0", "voy.port_glut 8 8 8 8 8 8 8 8 8 8 8")
+        "glut": credits + dock(p[DUVAL], f"voy.stand+{DUVAL} 14", "voy.stasis 1 0 0 0 0 0", "voy.bio_glut" + " 8" * 66)
         + "tap e 8\ntap z 5\n" + money(30 * (2 + v.tier[p[DUVAL]]) // 2),
         "repairs": dock(p[SIX], f"voy.stand+{SIX} 14", "voy.u_hull 0", "voy.energy 90", "voy.credits 100 0 0 0")
         + "tap e 5\ntap e 8\ntap z 5\nexpect voy.energy 100\n" + money(100 - 10 * ((4, 5, 6, 8)[v.tier[p[SIX]]] // 2)),

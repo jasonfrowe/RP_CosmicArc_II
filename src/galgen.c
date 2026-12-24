@@ -259,7 +259,6 @@ __attribute__((noinline)) void galaxy_init_voyage_stocks(void)
              * if it buys commodity c (bit 0): starts at 0 bought. */
             g_voy.port_stock[p][c] = (cls & (1u << c)) ? PT_NORMAL : 0;
         }
-        g_voy.port_glut[p] = 0;
     }
     galaxy_visit(0);
 }

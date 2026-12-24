@@ -49,8 +49,9 @@ static void galaxy_step_turn(void)
     /* Glut decays every 2 jumps */
     if (++g_voy.tick_port >= 2) {
         g_voy.tick_port = 0;
-        for (uint8_t p = 0; p < PT_NPORTS; p++)
-            if (g_voy.port_glut[p] > 0) g_voy.port_glut[p]--;
+        uint8_t *glut = &g_voy.bio_glut[0][0];
+        for (uint8_t i = 0; i < PT_NPORTS * NUM_SPECIES; i++)
+            if (glut[i] > 0) glut[i]--;
     }
     /* Planets repopulate every 3 jumps */
     if (++g_voy.tick_planet >= 3) {

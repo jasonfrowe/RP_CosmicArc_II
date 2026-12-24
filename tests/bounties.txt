@@ -1,0 +1,35 @@
+# Selling a creature lowers that kind's bounty at that port, and no other's; it's back two jumps later.
+save voyages_4.sav
+run 20
+tap z 20
+tap z 25
+# the voyage of version 4 had sold here: that count was of all kinds, and is let go
+expect g_mode 1
+expect voy.stand 13 12 11
+expect voy.bio_glut 0 0 0 0 0 0
+poke voy.sector 0
+poke voy.stasis 3 1 0 0 0 0
+tap q 15
+tap x 15
+tap z 25
+expect g_mode 2
+tap e 10
+poke voy.credits 0xE8 3 0 0
+# WALKERs: 30, then 27
+tap z 10
+expect voy.credits 6 4 0 0
+tap z 10
+expect voy.credits 0x21 4 0 0
+shot "{out}/bio.png"
+# the next kind is still 38
+tap s 5
+tap z 10
+expect voy.credits 0x47 4 0 0
+expect voy.stasis 1 0
+expect voy.bio_glut 2 1 0 0 0 0
+tap x 25
+expect g_mode 1
+poke voy.tick_port 1
+tap s 5
+tap z 3
+expect voy.bio_glut 1 0 0 0 0 0
