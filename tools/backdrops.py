@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from png2bin import read_colours  # noqa: E402
 
 SKY_TILE = 16
-BYTES = 41984          # xram.h's BACKDROP_BYTES
+BYTES = 39936          # xram.h's BACKDROP_BYTES
 HEAD = 512 + 416 + 832  # the palette, the sky's map, the ground's
 GROUND_TILES = 128
 SPACE_TILES = (BYTES - HEAD) // 256

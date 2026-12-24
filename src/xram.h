@@ -227,7 +227,7 @@ typedef struct {
 #define PIC_BYTES (PIC_W * PIC_H)
 
 /* As tools/backdrops.py packs them in ROM:backdrops.bin: the title's, the four regions', the six worlds' */
-#define BACKDROP_BYTES 41984u
+#define BACKDROP_BYTES 39936u
 
 typedef struct {
     palette256_t pal;

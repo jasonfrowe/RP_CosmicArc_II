@@ -15,6 +15,19 @@ IMG = ROOT / "images"
 GEN = ROOT / "src" / "gen"
 
 
+def _ramp(stops, n):
+    """n colours along (place 0 to 1, colour) stops"""
+    out = []
+    for i in range(n):
+        t = i / (n - 1)
+        for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+            if t <= t1:
+                k = (t - t0) / (t1 - t0)
+                out.append(tuple(round(a + (b - a) * k) for a, b in zip(c0, c1)))
+                break
+    return out
+
+
 def rgb555_a(r, g, b, opaque=True):
     """RP6502 16-bit color: BBBBB GGGGG A RRRRR."""
     c = (((b >> 3) & 31) << 11) | (((g >> 3) & 31) << 6) | ((r >> 3) & 31)
@@ -27,7 +40,7 @@ def write_indexed_png(path, rows, palette_rgb):
     h = len(rows)
     w = len(rows[0])
     pal = list(palette_rgb) + [(0, 0, 0)] * (16 - len(palette_rgb))
-    plte = b"".join(bytes(c) for c in pal[:16])
+    plte = b"".join(bytes(c) for c in pal)
 
     raw = bytearray()
     for r in rows:
@@ -132,10 +145,10 @@ PALETTES = {
     ],
     "PAL_SAUCER": [
         (0, 0, 0),
-        (40, 96, 136),
-        (80, 168, 216),
-        (152, 224, 255),
-        (240, 252, 255),
+        (62, 80, 112),   # 1-4 its plates, as the Ark's
+        (112, 134, 168),
+        (168, 188, 216),
+        (236, 244, 255),
         (255, 216, 64),
         (255, 72, 96),
         (80, 248, 128),
@@ -143,7 +156,7 @@ PALETTES = {
         (168, 112, 255),
         (255, 255, 255),
         (255, 160, 48),
-        (24, 52, 80),
+        (30, 38, 58),
         (192, 64, 224),
         (64, 140, 255),
         (255, 244, 160),
@@ -208,262 +221,354 @@ for idx, (name, sky, hill, top, soil, rock, tow_d, tow_l) in enumerate(WORLDS):
 # Sprite Builders
 # ---------------------------------------------------------------------------
 
-def make_ark():
-    frames = []
-    for phase in range(2):
-        grid = [[0] * 64 for _ in range(32)]
-
-        def hspan(y, x0, x1, c):
-            for x in range(max(0, x0), min(64, x1)):
-                grid[y][x] = c
-
-        dome = [(3, 28, 36, 7), (4, 25, 39, 7), (5, 23, 41, 6),
-                (6, 21, 43, 6), (7, 20, 44, 0xE), (8, 18, 46, 2)]
-        for y, x0, x1, c in dome:
-            hspan(y, x0, x1, c)
-        for x in (24, 28, 32, 36, 40):
-            grid[6][x] = 8
-            grid[6][x + 1] = 0xF
-
-        hull_up = [(9, 14, 50, 3), (10, 10, 54, 4), (11, 6, 58, 3),
-                   (12, 3, 61, 2), (13, 1, 63, 3)]
-        for y, x0, x1, c in hull_up:
-            hspan(y, x0, x1, c)
-
-        hspan(14, 0, 64, 4)
-        hspan(15, 0, 64, 1)
-        hspan(16, 1, 63, 2)
-        light_cols = [8, 9, 0xA, 6]
-        for i in range(15):
-            lx = 3 + i * 4
-            c = light_cols[(i + phase * 2) % 4]
-            grid[15][lx] = c
-            grid[15][lx + 1] = c
-
-        hull_dn = [(17, 3, 61, 3), (18, 6, 58, 2), (19, 10, 54, 2),
-                   (20, 14, 50, 1), (21, 18, 46, 1), (22, 20, 44, 5)]
-        for y, x0, x1, c in hull_dn:
-            hspan(y, x0, x1, c)
-        for x in (16, 24, 40, 48):
-            grid[11][x] = 1
-            grid[12][x] = 1
-            grid[18][x] = 1
-            grid[19][x] = 1
-
-        hspan(23, 20, 26, 2)
-        hspan(23, 26, 38, 5)
-        hspan(23, 38, 44, 2)
-        hspan(24, 21, 25, 3)
-        hspan(24, 25, 39, 5)
-        hspan(24, 39, 43, 3)
-        hspan(25, 22, 25, 1)
-        hspan(25, 39, 42, 1)
-        grid[24][25] = 8 if phase == 0 else 6
-        grid[24][38] = 8 if phase == 0 else 6
-        frames.append(grid)
-    return frames
+# An asteroid's fifteen shades, in shadow to in the sun
+PALETTES["PAL_STONE"] = [(0, 0, 0)] + _ramp([(0, (36, 34, 46)), (0.3, (76, 68, 70)), (0.65, (134, 118, 106)), (1, (226, 214, 190))], 15)
+# The Ark's 64 colours, four palettes on end: see make_ark()
+_hull = ([(0, 0, 0), (255, 196, 88), (200, 120, 40), (112, 60, 24), (200, 120, 40), (0, 0, 0), (0, 0, 0), (0, 0, 0)]
+         + _ramp([(0, (18, 20, 32)), (0.35, (66, 72, 90)), (0.7, (138, 144, 158)), (1, (236, 234, 222))], 40)
+         + _ramp([(0, (52, 28, 16)), (0.5, (208, 132, 48)), (1, (255, 240, 184))], 8)
+         + _ramp([(0, (16, 48, 84)), (0.6, (56, 168, 232)), (1, (208, 248, 255))], 7) + [(0, 0, 0)])
+for _i in range(4):
+    PALETTES[f"PAL_HULL_{_i}"] = _hull[_i * 16:_i * 16 + 16]
 
 
-def _poly_rock(size, radii, n_frames, craters):
-    """Build jagged, faceted, tumbling 4bpp asteroids with dark outlines & rocky crags."""
-    frames = []
-    cx = cy = (size - 1) / 2.0
-    n_v = len(radii)
-    for f in range(n_frames):
-        rot = f * (math.pi * 2.0 / n_frames)
-        grid = [[0] * size for _ in range(size)]
-        inside = [[False] * size for _ in range(size)]
-        for y in range(size):
-            for x in range(size):
-                dx = x - cx
-                dy = y - cy
-                ang = (math.atan2(dy, dx) - rot) % (2.0 * math.pi)
-                pos = ang / (2.0 * math.pi) * n_v
-                i0 = int(pos) % n_v
-                i1 = (i0 + 1) % n_v
-                t = pos - int(pos)
-                r_lim = radii[i0] * (1.0 - t) + radii[i1] * t
-                if math.hypot(dx, dy) <= r_lim:
-                    inside[y][x] = True
+# ---- Ships and rocks: lit solids, seen from one side of straight above ----
 
-        # Shade interior with directional facets, crevices, and dark outline
-        for y in range(size):
-            for x in range(size):
-                if not inside[y][x]:
-                    continue
-                # Check if edge pixel -> dark crevice outline (5) or ridge highlight (4)
-                edge = False
-                for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    nx, ny = x + ox, y + oy
-                    if nx < 0 or nx >= size or ny < 0 or ny >= size or not inside[ny][nx]:
-                        edge = True
-                        break
-                dx = x - cx
-                dy = y - cy
-                # Light from top-left (-0.7, -0.7)
-                dot = -(dx * 0.72 + dy * 0.70) / (size * 0.45)
-                # Craggy noise
-                crag = (((x * 7 + y * 13 + f * 5) ^ (x * 3 - y * 5)) & 7) / 14.0 - 0.25
-                val = dot + crag
-                if edge:
-                    c = 3 if val > 0.25 else 5
+LIGHT = (-0.52, -0.62, 0.59)  # from the upper left, towards us (x right, y down, z out of the screen)
+
+
+def _unit(v):
+    n = math.sqrt(sum(c * c for c in v)) or 1.0
+    return tuple(c / n for c in v)
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _hash(*k):
+    h = 2166136261
+    for v in k:
+        h = ((h ^ (int(v) & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+        h ^= h >> 13
+    return (h & 0xFFFF) / 65535.0
+
+
+def _turned(pitch, top, bottom, rim, w, h, cy, paint, n=4):
+    """A solid of revolution seen from a little above. top and bottom are lists of (radius, height);
+    paint(r, angle, height, light, part) gives a pixel's colour index. The middle of the rim is at line cy."""
+    profile = top + bottom
+    sp, cp = math.sin(pitch), math.cos(pitch)
+
+    def heights(r):
+        def at(pts):
+            for (r0, h0), (r1, h1) in zip(pts, pts[1:]):
+                if min(r0, r1) <= r <= max(r0, r1) and r0 != r1:
+                    return h0 + (h1 - h0) * (r - r0) / (r1 - r0), (h1 - h0) / (r1 - r0)
+            return None
+        return at(top), at(bottom)
+    out = [[0] * w for _ in range(h)]
+    hmax, hmin = max(q[1] for q in profile), min(q[1] for q in profile)
+    for py in range(h):
+        for px in range(w):
+            votes = {}
+            for i in range(n * n):
+                x = px + (i % n + 0.5) / n - w / 2
+                v = py + (i // n + 0.5) / n - cy
+                # along the ray, from in front and above: (depth, height), a step at a time
+                c = 0
+                t = -rim * 1.1
+                while t < rim * 1.1:
+                    z = -v / cp - t * sp / cp       # the height where the ray is, t back from us
+                    r = math.hypot(x, t)
+                    if hmin - 0.1 <= z <= hmax + 0.1 and r <= rim:
+                        up, dn = heights(r)
+                        if up and dn and dn[0] <= z <= up[0]:
+                            a = math.atan2(-t, x)
+                            if r > rim - 0.5:
+                                nrm, part = (x / r, t / r, 0.15), "rim"
+                            elif up[0] - z < z - dn[0]:
+                                nrm, part = (-up[1] * x / (r or 1), -up[1] * t / (r or 1), 1.0), "top"
+                            else:
+                                nrm, part = (dn[1] * x / (r or 1), dn[1] * t / (r or 1), -1.0), "under"
+                            u = _unit(nrm)
+                            # (x, depth, height) to the screen's x, y, z
+                            scr = (u[0], -u[2] * cp - u[1] * sp, u[2] * sp - u[1] * cp)
+                            c = paint(r, a, z, max(0.0, _dot(scr, LIGHT)), part)
+                            break
+                    t += 0.2
+                votes[c] = votes.get(c, 0) + 1
+            if votes.get(0, 0) <= n * n / 2:
+                votes.pop(0, None)
+                # the middle one of the shades of a ramp; lights win outright
+                lit = [k for k in votes if k <= 4 and votes[k] >= n]
+                if lit:
+                    out[py][px] = max(lit, key=votes.get)
                 else:
-                    if val > 0.45:
-                        c = 4
-                    elif val > 0.05:
-                        c = 3
-                    elif val > -0.35:
-                        c = 2
-                    else:
-                        c = 1
-                    # Subtle diagonal ridge / fracture line
-                    rx = dx * math.cos(-rot) - dy * math.sin(-rot)
-                    ry = dx * math.sin(-rot) + dy * math.cos(-rot)
-                    if abs(rx + ry * 0.6) < 0.75 and size >= 12:
-                        c = 1 if c > 1 else 5
-                    # Impact craters (with lit rim on bottom-right, shadow on top-left)
-                    for crx, cry, crr in craters:
-                        dc = math.hypot(rx - crx, ry - cry)
-                        if dc < crr:
-                            c = 5 if (rx - crx + ry - cry) < 0 else 1
-                        elif dc < crr + 1.0 and (rx - crx + ry - cry) > 0.4:
-                            c = 4
-                grid[y][x] = c
-        frames.append(grid)
-    return frames
+                    order = sorted(k for k, m in votes.items() for _ in range(m))
+                    out[py][px] = order[len(order) // 2]
+    return out
 
 
-def make_rock_l():
-    # 24x24 bold craggy 10-vertex asteroid, 4 tumbling frames
-    radii = [10.6, 8.0, 11.2, 9.6, 7.6, 11.0, 9.0, 10.4, 7.4, 9.8]
-    craters = [(-3.2, -2.5, 2.3), (3.4, 2.6, 2.0), (-1.8, 3.8, 1.5)]
-    return _poly_rock(24, radii, 4, craters)
+HULL_RAMP, HULL_STEPS = 8, 40   # PAL_HULL: 1-4 the running lights, 8-47 plates, 48-55 the bridge's glass, 56-62 the bay's glow
 
 
-def make_rock_m():
-    # 16x16 jagged 9-vertex asteroid, 4 tumbling frames
-    radii = [7.4, 5.6, 7.6, 6.2, 7.4, 5.4, 7.2, 6.4, 5.6]
-    craters = [(-2.0, -1.4, 1.5), (2.2, 1.8, 1.3)]
-    return _poly_rock(16, radii, 4, craters)
+def make_ark():
+    """The Ark, as in the story's pictures: a broad, low, plated saucer, old and much repaired. One frame, of
+    256 colours: her lights run by the palette (video.c's ark_place())."""
+    top = [(0, 14.2), (2.4, 13.8), (4.4, 12.2), (5.2, 10.4), (9.6, 9.8), (10.4, 9.2), (11.0, 7.4), (15.0, 6.6),
+           (15.6, 5.6), (24.0, 3.7), (24.4, 3.3), (30.4, 1.7), (31.6, 1.2)]
+    bottom = [(0, -7.6), (8.0, -7.6), (9.6, -6.0), (17.0, -4.6), (17.6, -3.9), (30.4, -1.5), (31.6, -1.0)]
+    pitch = math.radians(12)
+
+    def paint(r, a, z, light, part):
+        deg = math.degrees(a) % 360
+        if part == "top" and r < 5.0:
+            return 48 + max(0, min(7, int(light * 8.2)))
+        if part == "under" and r < 8.0:
+            return 56 + min(6, int((8.0 - r) * 1.2 + 1.5))
+        if part == "rim":
+            return HULL_RAMP + 5 + int(6 * light)        # a dark band, that her lights show in
+        shade = 0.10 + 0.72 * light ** 1.3
+        rings = (11.0, 15.6, 24.4, 31.6) if part == "top" else (9.6, 17.6, 31.6)
+        ring = next((i for i, q in enumerate(rings) if r <= q), len(rings) - 1)
+        n = (12, 18, 24, 32)[ring]
+        seg = deg / 360 * n + 0.5 * (ring & 1)
+        plate = _hash(ring, int(seg) % n, part == "top", 11)
+        shade *= 0.90 + 0.18 * plate                     # each plate its own age
+        if plate < 0.12:
+            shade *= 0.72                                # a new one, not yet bleached
+        if (seg % 1) * (2 * math.pi * r / n) < 0.6 and r > 11.5:
+            shade *= 0.66                                # the joins
+        if part == "top" and 10.4 < r < 11.0 and int(deg / 9) % 2:
+            return 48 + 5                                # the bridge deck's windows
+        if part == "top" and any(abs(r - q) < 0.45 for q in (15.3, 24.2)):
+            shade *= 0.55
+        if part == "under":
+            shade = shade * 0.8 + 0.09
+        return HULL_RAMP + max(0, min(HULL_STEPS - 1, int(shade * 1.15 * HULL_STEPS)))
+    g = _turned(pitch, top, bottom, 31.6, 64, 32, 18.0, paint)
+    # Her lights, along the rim, at a pixel each: four in turn
+    for i in range(16):
+        x = 3.5 + i * 3.8
+        y = 18.0 + 31.4 * math.sqrt(max(0, 1 - ((x - 32) / 31.6) ** 2)) * math.sin(pitch) - 0.1
+        g[int(y)][int(x)] = 1 + i % 4
+    # Aerials on the bridge
+    for x, y0, y1 in ((29, 2, 6), (34, 1, 6), (36, 3, 7)):
+        for y in range(y0, y1):
+            if not g[y][x]:
+                g[y][x] = HULL_RAMP + 24 - (y - y0) * 2
+    g[1][34] = 1
+    return [g]
 
 
-def make_rock_s():
-    # 12x12 bright sharp rocky chunk, 4 tumbling frames (clearly visible!)
-    radii = [5.2, 3.8, 5.5, 4.1, 5.2, 3.6, 4.9]
-    craters = [(-1.0, -0.8, 1.0)]
-    return _poly_rock(12, radii, 4, craters)
+def _rock(size, seed, stretch, n_frames=8):
+    """A tumbling lump: many flat faces, chipped and pitted, dark on the side away from the sun."""
+    faces, pits = [], []
+    k = 0
+    while len(faces) < 26:
+        z = 1 - 2 * (len(faces) + 0.5) / 26          # spread over the ball, then pushed about
+        a = len(faces) * 2.39996 + (_hash(seed, k) - 0.5) * 1.1
+        q = math.sqrt(1 - z * z)
+        v = _unit((q * math.cos(a), q * math.sin(a), z + (_hash(seed, k, 2) - 0.5) * 0.5))
+        faces.append((v, 0.72 + 0.26 * _hash(seed, k, 3), 0.86 + 0.28 * _hash(seed, k, 4)))
+        k += 1
+    for i in range(7):
+        v = _unit(tuple(_hash(seed, i, j, 9) - 0.5 for j in range(3)))
+        pits.append((v, 0.17 + 0.17 * _hash(seed, i, 5)))
+    axis = _unit((0.35, 0.85, 0.40))
+    frames, n = [], 3
+    rad = size / 2 - 0.6
+    for f in range(n_frames):
+        ang = 2 * math.pi * f / n_frames
+        c, s = math.cos(ang), math.sin(ang)
 
-
-def make_saucer():
-    base = [
-        ".....444444.....",
-        "....34444443....",
-        "...2333333332...",
-        "..122222222221..",
-        ".12333333333321.",
-        "1222222222222221",
-        "1CCCCCCCCCCCCCC1",
-        ".12222222222221.",
-        "..112222222211..",
-        "....11CCCC11....",
-        ".....1....1.....",
-        "................",
-    ]
-    lights = [5, 6, 7, 4]
-    frames = []
-    for f in range(4):
-        g = parse_frame("\n".join(base), 16, 12)
-        for i, lx in enumerate((2, 5, 8, 11, 13)):
-            g[5][lx] = lights[(i + f) % 4]
+        def turn(v, s=s, c=c):
+            d = _dot(axis, v) * (1 - c)
+            x = (axis[1] * v[2] - axis[2] * v[1], axis[2] * v[0] - axis[0] * v[2], axis[0] * v[1] - axis[1] * v[0])
+            return tuple(v[i] * c + x[i] * s + axis[i] * d for i in range(3))
+        # squeezed along two of its own axes: a potato, not a ball
+        planes = []
+        for v, d, tone in faces:
+            m = (v[0] / stretch[0], v[1] / stretch[1], v[2] / stretch[2])
+            q = math.sqrt(_dot(m, m))
+            planes.append((turn(_unit(m)), d / q, tone))
+        holes = [(turn(tuple(v[i] * stretch[i] * 0.88 for i in range(3))), r) for v, r in pits]
+        g = [[0] * size for _ in range(size)]
+        for py in range(size):
+            for px in range(size):
+                tot, hit = 0.0, 0
+                for i in range(n * n):
+                    x = (px + (i % n + 0.5) / n - size / 2) / rad
+                    y = (py + (i // n + 0.5) / n - size / 2) / rad
+                    near, far, best = 9.0, -9.0, None
+                    ok = True
+                    for v, d, tone in planes:
+                        q = d - v[0] * x - v[1] * y
+                        if v[2] > 1e-6:
+                            if q / v[2] < near:
+                                near, best = q / v[2], (v, tone)
+                        elif v[2] < -1e-6:
+                            far = max(far, q / v[2])
+                        elif q < 0:
+                            ok = False
+                    if not ok or far >= near:
+                        continue
+                    hit += 1
+                    v, tone = best
+                    p = (x, y, near)
+                    for q, r in holes:
+                        d = tuple(p[j] - q[j] for j in range(3))
+                        m = math.sqrt(_dot(d, d)) / r
+                        if m < 1.0:
+                            v = _unit(tuple(v[j] - d[j] / r * 0.95 for j in range(3)))
+                            tone *= 0.80
+                        elif m < 1.3:
+                            v = _unit(tuple(v[j] + d[j] / r * 0.35 for j in range(3)))
+                    lit = max(0.0, _dot(v, LIGHT))
+                    back = max(0.0, 0.6 * v[0] + 0.6 * v[1]) * 0.10    # a little from behind, to part it from the dark
+                    tot += (0.10 + 0.95 * lit ** 1.15 + back) * tone * (1 if size > 16 else 1.22)    # the small ones, to be seen
+                if hit > n * n / 2:
+                    e = tot / hit + (_hash(px, py, f, seed) - 0.5) * 0.09
+                    g[py][px] = 1 + max(0, min(14, int(e * 14.5)))
         frames.append(g)
     return frames
 
 
-def _ship(size, parts):
-    """A ship drawn from above as shapes, nose to the right, in pixels from its middle; the last shape is on
-    top. Five frames, turned up to 90 degrees in steps of 22.5: flips make the other eleven headings (space.c)."""
-    def inside(poly, x, y):
-        odd = False
-        for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
-            if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
-                odd = not odd
-        return odd
+def make_rock_l():
+    return _rock(24, 21, (1.12, 0.84, 0.92))
 
-    shapes = []
-    for colour, poly, both in parts:
-        shapes.append((colour, poly))
-        if both:
-            shapes.append((colour, [(x, -y) for x, y in poly]))
-    shapes.reverse()
-    frames, n = [], 5
-    for turn in range(5):
-        a = math.radians(22.5 * turn)
-        c, s = math.cos(a), math.sin(a)
-        out = [[0] * size for _ in range(size)]
-        for py in range(size):
-            for px in range(size):
-                votes = {}
-                for sy in range(n):
-                    for sx in range(n):
-                        x, y = px + (sx + 0.5) / n - size / 2, py + (sy + 0.5) / n - size / 2
-                        u, v = x * c - y * s, x * s + y * c
-                        k = next((k for k, poly in shapes if inside(poly, u, v)), 0)
-                        votes[k] = votes.get(k, 0) + 1
-                if votes.get(0, 0) <= n * n * 0.55:
-                    votes.pop(0, None)
-                    out[py][px] = max(votes, key=votes.get)
-        frames.append(out)
+
+def make_rock_m():
+    return _rock(16, 5, (1.10, 0.80, 0.95))
+
+
+def make_rock_s():
+    return _rock(12, 14, (1.08, 0.84, 0.90))
+
+
+def make_saucer():
+    """24x12: the fighter, and the shuttle on a planet: the Ark's child, a flat disc under a glass dome."""
+    top = [(0, 5.4), (1.8, 5.1), (3.6, 3.7), (4.3, 2.3), (4.8, 1.9), (10.6, 0.5), (11.2, 0.3)]
+    bottom = [(0, -2.4), (3.4, -2.4), (4.6, -1.7), (10.6, -0.4), (11.2, -0.3)]
+    ramp = (0xC, 0xC, 1, 1, 2, 2, 3, 3, 4)
+
+    def paint(r, a, z, light, part):
+        if part == "top" and r < 4.3:
+            return 0x10 + (3 if light > 0.93 else 2 if light > 0.74 else 1 if light > 0.45 else 0)
+        if part == "under" and r < 3.4:
+            return 0x15
+        shade = (0.08 + 0.84 * light - 0.10 * (abs(r - 8.0) < 0.5)) * (0.62 if part == "under" else 1.0)
+        return 0x20 + max(0, min(8, int(shade * 8.6)))
+    raw = _turned(math.radians(15), top, bottom, 11.2, 24, 12, 7.0, paint)
+    glass = {0x10: 0xE, 0x11: 0xE, 0x12: 8, 0x13: 0xA, 0x15: 0xB}
+    base = [[0 if v == 0 else glass[v] if v in glass else ramp[v - 0x20] if v >= 0x20 else 0xE for v in row] for row in raw]
+    frames = []
+    for f in range(4):
+        g = [row[:] for row in base]
+        for i in range(7):
+            a = math.pi * (i + 0.5) / 7
+            x, y = 12 + 10.8 * math.cos(a), 7.0 + 10.8 * math.sin(a) * math.sin(math.radians(15))
+            g[int(y)][int(x)] = (5, 6, 7, 0xF)[(i + f) % 4]
+        frames.append(g)
     return frames
 
 
+def _alien(size, blobs, glows, frames=5):
+    """An alien ship: smooth hulls that run into each other, seen from above, nose to the right. blobs: a ramp of
+    colours, then (x, y, radius, height) along each part of it; each has its twin across the middle. glows: (x, y,
+    radius, colour, colour at its heart). Five frames, turned up to 90 degrees: flips make the other headings."""
+    beads = []
+    for ramp, *chain in blobs:
+        for (x0, y0, r0, h0), (x1, y1, r1, h1) in zip(chain, chain[1:]):
+            for i in range(9):
+                t = i / 8
+                b = (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r0 + (r1 - r0) * t, h0 + (h1 - h0) * t, ramp)
+                beads += [b, (b[0], -b[1], *b[2:])]
+    out, n = [], 4
+    for f in range(frames):
+        ang = math.radians(22.5 * f)
+        c, s = math.cos(ang), math.sin(ang)
+        g = [[0] * size for _ in range(size)]
+        for py in range(size):
+            for px in range(size):
+                tot, hit, glow, ramps = 0.0, 0, {}, {}
+                for i in range(n * n):
+                    x, y = px + (i % n + 0.5) / n - size / 2, py + (i // n + 0.5) / n - size / 2
+                    u, v = x * c - y * s, x * s + y * c
+                    best, nrm, ramp = -99.0, None, None
+                    for bx, by, r, h, rmp in beads:
+                        d2 = (u - bx) ** 2 + (v - by) ** 2
+                        if d2 < r * r:
+                            z = h + math.sqrt(r * r - d2)
+                            if z > best:
+                                best, ramp, nrm = z, rmp, ((u - bx) / r, (v - by) / r, math.sqrt(1 - d2 / (r * r)))
+                    if nrm is None:
+                        continue
+                    hit += 1
+                    # Lit from ahead and above, the same for every heading
+                    lit = max(0.0, 0.42 * nrm[0] + 0.90 * nrm[2] - 0.12 * abs(nrm[1]))
+                    tot += lit
+                    ramps[ramp] = ramps.get(ramp, 0) + 1
+                    for gx, gy, r, col, heart in glows:
+                        for sy in (gy, -gy):
+                            d = math.hypot(u - gx, v - sy) / r
+                            if d < 1:
+                                k = heart if d < 0.5 else col
+                                glow[k] = glow.get(k, 0) + 1
+                                break
+                if hit <= n * n * 0.45:
+                    continue
+                if sum(glow.values()) > hit * 0.45:
+                    g[py][px] = max(glow, key=glow.get)
+                else:
+                    g[py][px] = max(ramps, key=ramps.get)[max(0, min(6, int(tot / hit * 7)))]
+        out.append(g)
+    return out
+
+
+RED, STEEL = (5, 1, 1, 2, 2, 2, 3), (5, 5, 5, 6, 6, 7, 7)
+
+
 def make_raiders():
-    """16x16 raider: a dart of a fighter, wings swept back, cannon on their tips."""
-    return _ship(16, [
-        (9, [(-7.6, 0.4), (-7.6, 2.4), (-4.5, 2.4), (-4.5, 0.4)], True),    # flame
-        (1, [(2.5, 1.0), (-5.6, 7.4), (-7.0, 7.4), (-4.6, 1.0)], True),     # wing
-        (2, [(2.5, 1.0), (-3.4, 5.6), (-4.6, 5.6), (-2.6, 1.0)], True),
-        (3, [(3.0, 1.0), (-5.0, 7.4), (-5.9, 7.4), (1.2, 1.0)], True),      # its lit edge
-        (6, [(-2.4, 6.4), (-2.4, 7.6), (-7.0, 7.6), (-7.0, 6.4)], True),    # cannon
-        (5, [(-3.0, 0), (-3.0, 2.8), (-5.6, 2.8), (-5.6, 0)], True),        # engine
-        (6, [(7.8, 0), (3.6, 1.7), (-4.6, 1.9), (-4.6, 0)], True),          # hull
-        (7, [(7.8, 0), (3.6, 0.8), (-4.0, 0.8), (-4.0, 0)], True),
-        (15, [(3.6, 0), (2.6, 1.1), (0.4, 1.1), (0, 0)], True),             # canopy
-    ])
+    """16x16 raider: a crescent of a hull, its horns forward, about a pod with a glowing eye."""
+    return _alien(16, [
+        [RED, (-4.6, 0, 1.7, 0.2), (-3.8, 3.4, 1.9, 0.3), (-1.2, 5.8, 1.6, 0.2), (2.6, 6.3, 1.1, 0), (7.0, 4.6, 0.5, 0)],
+        [STEEL, (-4.0, 0, 1.6, 1.2), (1.0, 0, 2.5, 1.6), (3.0, 0, 1.6, 1.0)],
+    ], [(1.8, 0, 1.6, 0xF, 0xD), (-6.0, 0, 1.0, 0xE, 0xE), (-5.0, 3.6, 0.9, 0xE, 0xE)])
 
 
 def make_gunships():
-    """24x24 bomber, which the 7800 calls a gunship: a long straight wing, two great engines, a glass nose, a
-    twin tail, and its missiles in the racks."""
-    return _ship(24, [
-        (9, [(-5.4, 4.0), (-5.4, 6.4), (-2.0, 6.4), (-2.0, 4.0)], True),    # flames
-        (1, [(4.6, 1.5), (1.6, 11.8), (-1.8, 11.8), (-2.6, 1.5)], True),    # wing
-        (2, [(4.6, 1.5), (1.6, 11.8), (-0.4, 11.8), (-0.2, 1.5)], True),
-        (3, [(4.8, 1.5), (1.8, 11.8), (0.7, 11.8), (3.4, 1.5)], True),      # its lit edge
-        (5, [(5.8, 3.6), (5.8, 6.8), (-3.4, 6.8), (-3.4, 3.6)], True),      # an engine on each
-        (6, [(5.8, 4.2), (5.8, 6.0), (-2.6, 6.0), (-2.6, 4.2)], True),
-        (1, [(-7.6, 0), (-8.4, 5.8), (-11.4, 5.8), (-11.0, 0)], True),      # tail
-        (3, [(-7.6, 0), (-8.4, 5.8), (-9.5, 5.8), (-8.7, 0)], True),
-        (6, [(-7.4, 4.9), (-7.4, 6.4), (-11.8, 6.4), (-11.8, 4.9)], True),  # fins
-        (5, [(10.4, 0), (9.0, 2.3), (-9.5, 2.0), (-11.0, 0)], True),        # hull
-        (6, [(10.4, 0), (8.6, 1.6), (-8.6, 1.4), (-10.2, 0)], True),
-        (7, [(7.4, 0), (7.4, 0.6), (-8.0, 0.6), (-8.0, 0)], True),
-        (15, [(11.6, 0), (10.6, 1.5), (7.6, 1.5), (7.6, 0)], True),         # glass nose
-        (13, [(10.6, 0), (10.0, 0.6), (8.8, 0.6), (8.8, 0)], True),
-        (4, [(1.6, 0), (1.6, 1.1), (-3.6, 1.1), (-3.6, 0)], True),          # bomb bay
-        (9, [(0.8, 0), (0.8, 0.6), (-2.8, 0.6), (-2.8, 0)], True),
-    ])
+    """24x24 gunship, the bomber: a heavy horseshoe of a hull, launch bays alight all round it, and slung in its
+    middle a great armoured eye."""
+    return _alien(24, [
+        [RED, (-7.6, 0, 3.6, 0.4), (-5.6, 5.4, 3.5, 0.5), (0.0, 8.6, 2.8, 0.3), (5.4, 8.8, 2.0, 0.1), (9.6, 7.0, 1.0, 0)],
+        [STEEL, (0.4, 0, 1.1, 0.4), (0.4, 7.4, 1.1, 0.4)],
+        [STEEL, (-7.0, 0, 2.2, 2.4), (1.0, 0, 4.2, 1.6), (3.2, 0, 3.2, 1.0)],
+    ], [(3.0, 0, 2.2, 0xF, 0xD), (-10.6, 0, 1.1, 0xE, 0xE), (-8.6, 4.2, 1.1, 0xE, 0xE),
+        (-5.0, 6.0, 1.0, 9, 8), (-1.2, 8.2, 1.0, 9, 8), (2.8, 8.8, 1.0, 9, 8)])
 
 
 def make_missiles():
-    """12x12 seeker missile."""
-    return _ship(12, [
-        (9, [(-5.8, 0), (-3.0, 1.3), (-3.0, 0)], True),
-        (8, [(-4.6, 0), (-3.0, 0.8), (-3.0, 0)], True),
-        (2, [(-0.8, 0.8), (-3.2, 3.2), (-3.9, 3.2), (-3.2, 0.8)], True),
-        (6, [(3.4, 0), (3.4, 1.35), (-3.2, 1.35), (-3.2, 0)], True),
-        (7, [(3.4, 0), (3.4, 0.6), (-3.2, 0.6), (-3.2, 0)], True),
-        (3, [(5.6, 0), (3.0, 1.35), (2.4, 1.35), (2.4, 0)], True),
-    ])
+    """12x12 seeker: a hot seed in a burr of spines, turning."""
+    frames = []
+    for f in range(2):
+        g = [[0] * 12 for _ in range(12)]
+        for y in range(12):
+            for x in range(12):
+                dx, dy = x - 5.5, y - 5.5
+                r, a = math.hypot(dx, dy), math.atan2(dy, dx) + f * math.pi / 6
+                spine = abs(((a / (2 * math.pi) * 6) % 1) - 0.5) * 2     # 1 on a spine
+                if r < 1.3:
+                    g[y][x] = 0xD
+                elif r < 2.2:
+                    g[y][x] = 8
+                elif r < 3.1:
+                    g[y][x] = 9
+                elif r < 3.6 + 2.0 * max(0, spine - 0.35) / 0.65:
+                    g[y][x] = 3 if spine > 0.6 else 1
+        frames.append(g)
+    return frames
 
 
 def make_pods():
@@ -907,23 +1012,21 @@ def make_pulse():
 
 
 def make_tunnel():
+    """The shaft of light the shuttle comes and goes by: it stacks, and shows through."""
     g = [[0] * 24 for _ in range(16)]
     for y in range(16):
-        g[y][2] = 1
-        g[y][3] = 3
-        g[y][4] = 8 if (y % 4 < 2) else 2
-        g[y][19] = 8 if (y % 4 < 2) else 2
-        g[y][20] = 3
-        g[y][21] = 1
-        if y % 4 == 0:
-            for x in range(5, 19):
-                g[y][x] = 5
+        for x in range(24):
+            d = abs(x - 11.5)
+            if d > 10.5:
+                continue
+            if d > 9.4:
+                g[y][x] = 8 if (y + x) % 2 == 0 else 13
+            elif (x + y * 2) % 4 == 0 and d > 4:
+                g[y][x] = 13
+            elif y % 8 == 0 and x % 2:
+                g[y][x] = 13
     return [g]
 
-
-# ---------------------------------------------------------------------------
-# Tile Sheets (8x8 Mode 2 tiles)
-# ---------------------------------------------------------------------------
 
 def make_hud_tiles():
     """Custom 4bpp graphical cockpit HUD tiles (8x8, PAL_HUD) for Plane 1 behind Mode 1 text.
@@ -1238,12 +1341,13 @@ def main():
     IMG.mkdir(exist_ok=True)
     GEN.mkdir(parents=True, exist_ok=True)
 
+    hull = [c for i in range(4) for c in PALETTES[f"PAL_HULL_{i}"]]
     sheets = [
-        ("ark",          64, 32, make_ark(),         PALETTES["PAL_ARK"]),
-        ("rock_l",       24, 24, make_rock_l(),      PALETTES["PAL_ROCK"]),
-        ("rock_m",       16, 16, make_rock_m(),      PALETTES["PAL_ROCK"]),
-        ("rock_s",       12, 12, make_rock_s(),      PALETTES["PAL_ROCK"]),
-        ("saucer",       16, 12, make_saucer(),      PALETTES["PAL_SAUCER"]),
+        ("ark",          64, 32, make_ark(),         hull),
+        ("rock_l",       24, 24, make_rock_l(),      PALETTES["PAL_STONE"]),
+        ("rock_m",       16, 16, make_rock_m(),      PALETTES["PAL_STONE"]),
+        ("rock_s",       12, 12, make_rock_s(),      PALETTES["PAL_STONE"]),
+        ("saucer",       24, 12, make_saucer(),      PALETTES["PAL_SAUCER"]),
         ("raider",       16, 16, make_raiders(),     PALETTES["PAL_PIRATE"]),
         ("gunship",      24, 24, make_gunships(),    PALETTES["PAL_PIRATE"]),
         ("missile",      12, 12, make_missiles(),    PALETTES["PAL_PIRATE"]),
@@ -1272,7 +1376,7 @@ def main():
         img = hstack_frames(frames)
         write_indexed_png(IMG / f"{name}.png", img, pal)
         u = name.upper()
-        fbytes = (fw * fh) // 2
+        fbytes = fw * fh if len(pal) > 16 else (fw * fh) // 2
         h_lines.append(f"#define {u}_W {fw}u")
         h_lines.append(f"#define {u}_H {fh}u")
         h_lines.append(f"#define {u}_FRAMES {len(frames)}u")

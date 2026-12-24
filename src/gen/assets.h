@@ -6,33 +6,33 @@
 
 #define ARK_W 64u
 #define ARK_H 32u
-#define ARK_FRAMES 2u
-#define ARK_FRAME_BYTES 1024u
+#define ARK_FRAMES 1u
+#define ARK_FRAME_BYTES 2048u
 #define ARK_TOTAL_BYTES 2048u
 
 #define ROCK_L_W 24u
 #define ROCK_L_H 24u
-#define ROCK_L_FRAMES 4u
+#define ROCK_L_FRAMES 8u
 #define ROCK_L_FRAME_BYTES 288u
-#define ROCK_L_TOTAL_BYTES 1152u
+#define ROCK_L_TOTAL_BYTES 2304u
 
 #define ROCK_M_W 16u
 #define ROCK_M_H 16u
-#define ROCK_M_FRAMES 4u
+#define ROCK_M_FRAMES 8u
 #define ROCK_M_FRAME_BYTES 128u
-#define ROCK_M_TOTAL_BYTES 512u
+#define ROCK_M_TOTAL_BYTES 1024u
 
 #define ROCK_S_W 12u
 #define ROCK_S_H 12u
-#define ROCK_S_FRAMES 4u
+#define ROCK_S_FRAMES 8u
 #define ROCK_S_FRAME_BYTES 72u
-#define ROCK_S_TOTAL_BYTES 288u
+#define ROCK_S_TOTAL_BYTES 576u
 
-#define SAUCER_W 16u
+#define SAUCER_W 24u
 #define SAUCER_H 12u
 #define SAUCER_FRAMES 4u
-#define SAUCER_FRAME_BYTES 96u
-#define SAUCER_TOTAL_BYTES 384u
+#define SAUCER_FRAME_BYTES 144u
+#define SAUCER_TOTAL_BYTES 576u
 
 #define RAIDER_W 16u
 #define RAIDER_H 16u
@@ -48,9 +48,9 @@
 
 #define MISSILE_W 12u
 #define MISSILE_H 12u
-#define MISSILE_FRAMES 5u
+#define MISSILE_FRAMES 2u
 #define MISSILE_FRAME_BYTES 72u
-#define MISSILE_TOTAL_BYTES 360u
+#define MISSILE_TOTAL_BYTES 144u
 
 #define POD_W 12u
 #define POD_H 12u
@@ -124,7 +124,12 @@
 #define PAL_WORLD_3 9u
 #define PAL_WORLD_4 10u
 #define PAL_WORLD_5 11u
-#define PAL_COUNT 12u
+#define PAL_STONE 12u
+#define PAL_HULL_0 13u
+#define PAL_HULL_1 14u
+#define PAL_HULL_2 15u
+#define PAL_HULL_3 16u
+#define PAL_COUNT 17u
 
 #define C_TRANS 0u
 #define C_PANEL 1u

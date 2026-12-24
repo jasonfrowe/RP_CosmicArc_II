@@ -11,23 +11,27 @@ add_executable(RP_CosmicArc_II)
 rp6502_align(RP_CosmicArc_II "XRAM_(?!IMG_|TILES_|MAP_|SFX_DATA|PCM|PSG|FACE$|PIC$|KEYBOARD|GAMEPAD|TXT$|HUD_|MSG$).*")
 
 function(arc_sheet name w h xram_dest)
+    set(bpp 4)
+    if(ARGC GREATER 4)
+        set(bpp ${ARGV4})
+    endif()
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${name}.bin)
     add_custom_command(
         OUTPUT ${out}
         COMMAND ${ART_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/png2bin.py
-            ${CMAKE_CURRENT_SOURCE_DIR}/images/${name}.png ${out} ${w} ${h} 4
+            ${CMAKE_CURRENT_SOURCE_DIR}/images/${name}.png ${out} ${w} ${h} ${bpp}
         DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/png2bin.py ${CMAKE_CURRENT_SOURCE_DIR}/images/${name}.png
         VERBATIM
     )
     rp6502_asset(RP_CosmicArc_II XRAM(${xram_dest}) ${out})
 endfunction()
 
-# 4bpp Sprite & Tile Sheets
-arc_sheet(ark          64 32 XRAM_IMG_ARK)
+# Sprite & tile sheets, of 4 bits a pixel but for the Ark
+arc_sheet(ark          64 32 XRAM_IMG_ARK 8)
 arc_sheet(rock_l       24 24 XRAM_IMG_ROCK_L)
 arc_sheet(rock_m       16 16 XRAM_IMG_ROCK_M)
 arc_sheet(rock_s       12 12 XRAM_IMG_ROCK_S)
-arc_sheet(saucer       16 12 XRAM_IMG_SAUCER)
+arc_sheet(saucer       24 12 XRAM_IMG_SAUCER)
 arc_sheet(raider       16 16 XRAM_IMG_RAIDER)
 arc_sheet(gunship      24 24 XRAM_IMG_GUNSHIP)
 arc_sheet(missile      12 12 XRAM_IMG_MISSILE)

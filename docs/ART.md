@@ -23,7 +23,7 @@ Save over the file of the same name and rebuild. The build says what's wrong if 
 |---|---|---|---|
 | Files | `images/space/`: `title`, and the regions `safe`, `core`, `rim`, `outer` | `images/worlds/0_verda_sky.png` ... `5_toxis_sky.png` | `..._ground.png` |
 | Size | **320 x 240** | **512 x 208**; its sides meet | **256 x 208**; its sides meet |
-| Different tiles | **157**, of 16 x 16 | **125**, of 16 x 16 | **128**, of 8 x 8 |
+| Different tiles | **149**, of 16 x 16 | **117**, of 16 x 16 | **128**, of 8 x 8 |
 | Colours | up to **251** | up to **251**, sky and ground together | |
 | See-through | no | no | yes: the sky shows |
 
@@ -36,6 +36,11 @@ Save over the file of the same name and rebuild. The build says what's wrong if 
 - **The ground's top line and the tower stay where they are:** the game knows their places, the shuttle lands by them, and the gun
   runs up and down the tower, between lines 80 and 176. The sky is hidden below about line 180, behind the ground.
 - `tools/gen_backdrops.py` painted them all, and **paints over yours** if run again.
+
+## Ships and rocks
+`tools/gen_art.py` renders them, as solids lit from the upper left, into `images/*.png`, and paints over yours if run again. They're
+indexed PNGs, and the colours come from the palettes in the script, not the file: `ark.png` may use 64 (`PAL_HULL_0` to `3`; 1 to 4 are
+her running lights), the rest 16. The Ark is meant to be the ship of the story's pictures.
 
 ## Working larger
 Paint at a whole multiple, shrink, then tidy the pixels by hand: 1280 x 384 for a picture, 448 x 512 for a portrait.

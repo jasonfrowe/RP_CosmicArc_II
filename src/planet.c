@@ -999,9 +999,7 @@ static void planet_render(void)
     /* Ark & Tunnel (if on screen) */
     int16_t ark_sx = wrap_dx(ARK_WX, shu_wx) + SCREEN_W / 2;
     if (ark_sx > -40 && ark_sx < SCREEN_W + 40 && p_state != PS_LOST) {
-        uint16_t ark_ptr = (uint16_t)(XRAM_IMG_ARK + (((g_frame >> 3) & 1u) * ARK_FRAME_BYTES));
-        spr_place(idx++, ark_ptr, PAL_ARK, MODE5_SIZE(ARK_W, ARK_H), MODE5_4BPP,
-                  ark_sx - (int16_t)(ARK_W / 2), p_ark_y);
+        ark_place(idx++, ark_sx - (int16_t)(ARK_W / 2), p_ark_y, (uint8_t)g_frame);
         if (p_state == PS_PLAY || p_state == PS_CLEAR) {
             spr_place(idx++, XRAM_IMG_TUNNEL, PAL_ARK, MODE5_SIZE(TUNNEL_W, TUNNEL_H), MODE5_4BPP,
                       ark_sx - (int16_t)(TUNNEL_W / 2), TUNNEL_Y);
@@ -1106,8 +1104,8 @@ static void planet_render(void)
     if (storm_phase == 2 && idx < SPR_TOTAL_COUNT) {
         int16_t sx = (storm_x >> 4) + (ark_sx - 160);
         int16_t sy = storm_y >> 4;
-        uint8_t rf = (g_frame >> 3) & 3u;
-        spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_L + rf * ROCK_L_FRAME_BYTES), PAL_ROCK,
+        uint8_t rf = (g_frame >> 3) & 7u;
+        spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_L + rf * ROCK_L_FRAME_BYTES), PAL_STONE,
                   MODE5_SIZE(ROCK_L_W, ROCK_L_H), MODE5_4BPP, sx - 12, sy - 12);
     }
     if (ark_bolt_life > 0 && idx < SPR_TOTAL_COUNT) {

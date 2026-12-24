@@ -297,8 +297,8 @@ def extract_faces():
 def extract_sprites():
     print("Extracting crisp sprite cutouts...")
     cuts = [
-        ("ark.png",       64, 24, 0,  "spr_ark.png"),
-        ("saucer.png",    16, 12, 0,  "spr_saucer.png"),
+        ("ark.png",       64, 32, 0,  "spr_ark.png"),
+        ("saucer.png",    24, 12, 0,  "spr_saucer.png"),
         ("rock_l.png",    24, 24, 0,  "spr_rock_l.png"),
         ("rock_m.png",    16, 16, 0,  "spr_rock_m.png"),
         ("rock_s.png",    12, 12, 0,  "spr_rock_s.png"),
@@ -352,6 +352,8 @@ def make_cover():
     def load_frame(name, fw, fh, idx, k=1):
         w, h, rgba = read_png_rgba(ART / name)
         cw, ch, sub = crop_rgba(w, h, rgba, idx * fw, 0, fw, fh)
+        if name in ("gunship.png", "raider.png"):
+            sub = b"".join(bytes(sub[(y * cw + x) * 4:(y * cw + x) * 4 + 4]) for y in range(ch) for x in reversed(range(cw)))
         return scale_rgba(cw, ch, sub, k) if k > 1 else (cw, ch, sub)
 
     # Asteroids scattered
@@ -371,20 +373,20 @@ def make_cover():
             i = ((ly + dy) * W + lx) * 4
             buf[i:i + 4] = bytes((255, 240, 120, 255) if dy == 0 else (255, 160, 40, 255))
 
-    # Cosmic Ark (hero, 64x24!) + Fighter Saucer underneath
-    sw, sh, s = load_frame("ark.png", 64, 24, 0, 1)
-    blit_rgba(W, H, buf, sw, sh, s, 28, 46)
-    sw, sh, s = load_frame("saucer.png", 16, 12, 0, 1)
+    # Cosmic Ark (the hero) + Fighter Saucer underneath
+    sw, sh, s = load_frame("ark.png", 64, 32, 0, 1)
+    blit_rgba(W, H, buf, sw, sh, s, 28, 42)
+    sw, sh, s = load_frame("saucer.png", 24, 12, 0, 1)
     blit_rgba(W, H, buf, sw, sh, s, 52, 82)
 
-    # TIE-Fighter Raiders & Pirate Heavy Gunship swooping in
+    # Raiders and a gunship swooping in, turned to face the Ark
     sw, sh, s = load_frame("gunship.png", 24, 24, 0, 2)
     blit_rgba(W, H, buf, sw, sh, s, 174, 28)
     sw, sh, s = load_frame("raider.png", 16, 16, 2, 1)
     blit_rgba(W, H, buf, sw, sh, s, 150, 62)
     sw, sh, s = load_frame("raider.png", 16, 16, 0, 1)
     blit_rgba(W, H, buf, sw, sh, s, 186, 76)
-    sw, sh, s = load_frame("missile.png", 12, 12, 2, 1)
+    sw, sh, s = load_frame("missile.png", 12, 12, 1, 1)
     blit_rgba(W, H, buf, sw, sh, s, 134, 84)
 
     # Captured exotic creature + glowing pod in bottom-left accent

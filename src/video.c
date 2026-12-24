@@ -334,6 +334,19 @@ void spr_place(uint8_t idx, uint16_t img_addr, uint8_t pal, uint8_t wh,
     spr_dirty = true;
 }
 
+void ark_place(uint8_t idx, int16_t x, int16_t y, uint8_t frame)
+{
+    spr_place(idx, XRAM_IMG_ARK, PAL_HULL_0, MODE5_SIZE(ARK_W, ARK_H), MODE5_8BPP, x, y);
+    if ((frame & 7u) != 0)
+        return;
+    /* Colours 1 to 4 are her lights along the rim, in turn */
+    static const uint16_t light[4] = { 0x5E3Fu, 0x2BF9u, 0x19EEu, 0x19EEu };
+    uint16_t c[4];
+    for (uint8_t i = 0; i < 4; i++)
+        c[i] = light[(uint8_t)((frame >> 3) - i) & 3u];
+    xram0_write((uint16_t)(PAL_ADDR(PAL_HULL_0) + 2u), c, sizeof(c));
+}
+
 /* ------------------------------------------------------------------ */
 /* Number formatting helper                                           */
 /* ------------------------------------------------------------------ */

@@ -44,8 +44,9 @@ things land. HANDOFF.md has the current state. The sister game `../MegaGammaForc
   same frame's work: shown earlier, the last screen's map appears in the new one's tiles.
 - **`txt_*` draw into RAM (`txt_buf`)**, and `video_commit()` sends what they touched: a screen may be cleared and drawn again without
   a flash. It still costs time, so redraw only what changed (port.c: `draw_message()`, `draw_numbers()`, `talk_draw_page()`).
-- **Backdrops** (`tools/backdrops.py`, `docs/ART.md`): one 42K record of `ROM:backdrops.bin` in XRAM at a time, loaded by `video_set_mode()`
+- **Backdrops** (`tools/backdrops.py`, `docs/ART.md`): one 39K record of `ROM:backdrops.bin` in XRAM at a time, loaded by `video_set_mode()`
   only when it's another. A story picture takes its place. The star chart's map is in it too, where a planet has its ground's.
+- The Ark is one frame of 64 colours, drawn by `ark_place()` (video.c), which runs her lights by the palette.
 - `music_update()` catches up after a slow frame, by 8 frames at most.
 - Music has all nine channels of the OPL2 (the tracks use 0-5). `sfx_play(id, priority)`: effects are on the PSG, in four
   lanes (`gen/sfx_ids.h`), and the big moments are samples on the PCM device, one at a time. As in MegaGammaForce.

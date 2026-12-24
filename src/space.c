@@ -1070,9 +1070,7 @@ static void space_render(void)
     spr_hide_all();
 
     if (s_state != SS_LOST) {
-        uint16_t ark_ptr = (uint16_t)(XRAM_IMG_ARK + (((g_frame >> 3) & 1u) * ARK_FRAME_BYTES));
-        spr_place(idx++, ark_ptr, PAL_ARK, MODE5_SIZE(ARK_W, ARK_H), MODE5_4BPP,
-                  ARK_CX - (int16_t)(ARK_W / 2), s_ark_y);
+        ark_place(idx++, ARK_CX - (int16_t)(ARK_W / 2), s_ark_y, (uint8_t)g_frame);
     }
 
     if (s_state == SS_PLAY && (ft_st == FT_DOCK || ft_st == FT_DEAD)) {
@@ -1088,20 +1086,20 @@ static void space_render(void)
                   FROM_FP(ft_x) - (int16_t)(SAUCER_W / 2), FROM_FP(ft_y) - (int16_t)(SAUCER_H / 2));
     }
 
-    /* Jagged tumbling 4-frame asteroids */
+    /* Tumbling asteroids */
     for (uint8_t i = 0; i < MAX_ROCKS && idx < SPR_TOTAL_COUNT; i++) {
         rock_t *r = &rocks[i];
         if (r->type == RK_FREE) continue;
-        uint8_t f = (r->anim >> 3) & 3u;
+        uint8_t f = (r->anim >> 3) & 7u;
         int16_t rx = FROM_ROCK(r->x), ry = FROM_ROCK(r->y);
         if (r->type == RK_L)
-            spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_L + f * ROCK_L_FRAME_BYTES), PAL_ROCK,
+            spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_L + f * ROCK_L_FRAME_BYTES), PAL_STONE,
                       MODE5_SIZE(ROCK_L_W, ROCK_L_H), MODE5_4BPP, rx - 12, ry - 12);
         else if (r->type == RK_M)
-            spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_M + f * ROCK_M_FRAME_BYTES), PAL_ROCK,
+            spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_M + f * ROCK_M_FRAME_BYTES), PAL_STONE,
                       MODE5_SIZE(ROCK_M_W, ROCK_M_H), MODE5_4BPP, rx - 8, ry - 8);
         else
-            spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_S + f * ROCK_S_FRAME_BYTES), PAL_ROCK,
+            spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_S + f * ROCK_S_FRAME_BYTES), PAL_STONE,
                       MODE5_SIZE(ROCK_S_W, ROCK_S_H), MODE5_4BPP, rx - 6, ry - 6);
     }
 
@@ -1112,7 +1110,8 @@ static void space_render(void)
         else if (p->type == PR_GUN)
             place_pirate(idx++, p, XRAM_IMG_GUNSHIP, GUNSHIP_W, GUNSHIP_FRAME_BYTES);
         else if (p->type == PR_MISS)
-            place_pirate(idx++, p, XRAM_IMG_MISSILE, MISSILE_W, MISSILE_FRAME_BYTES);
+            spr_place(idx++, (uint16_t)(XRAM_IMG_MISSILE + ((g_frame >> 2) & 1u) * MISSILE_FRAME_BYTES), PAL_PIRATE,
+                      MODE5_SIZE(MISSILE_W, MISSILE_H), MODE5_4BPP, FROM_FP(p->x) - 6, FROM_FP(p->y) - 6);
     }
 
     /* Pulsing Salvage Pods */

@@ -155,8 +155,7 @@ __attribute__((noinline)) title_action_t title_update(void)
     title_ticks++;
 
     int16_t ay = 76 + (sin256((uint8_t)(title_ticks << 1)) >> 6);
-    uint16_t ark_ptr = (uint16_t)(XRAM_IMG_ARK + (((title_ticks >> 4) & 1u) * ARK_FRAME_BYTES));
-    spr_place(0, ark_ptr, PAL_ARK, MODE5_SIZE(ARK_W, ARK_H), MODE5_4BPP, (SCREEN_W - ARK_W) / 2, ay);
+    ark_place(0, (SCREEN_W - ARK_W) / 2, ay, (uint8_t)title_ticks);
 
     uint8_t ang = (uint8_t)(title_ticks * 2u);
     int16_t sx = (SCREEN_W / 2 - SAUCER_W / 2) + ((cos256(ang) * 72) >> 8);
