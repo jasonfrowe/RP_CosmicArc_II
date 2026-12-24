@@ -2,7 +2,7 @@
 
 ## State
 - **2.0 is on `main`** (merged 2026-12-23), so the web player has it. `docs/PORT_2.0.md` was the plan; all of it is done. The
-  GitHub release is a draft, `V2.0`: publishing it is the user's to do, and makes the tag. 1.0 is `V1.0`.
+  GitHub release `V2.0` is out, with the ROM from before the faster text screens. 1.0 is `V1.0`.
 - **Section 0 is done** (SDK 0.46, overlays, save format), and the user has played it.
 - **Sections A and B are done**: the 7800's rules. The user has played them, and likes them.
 - **Sound** is on the OPL2 (music), PSG and PCM (effects), as in MegaGammaForce.
@@ -14,15 +14,20 @@
 - **Faster text screens** (2026-12-23): the user found them slow on hardware, flashing the stars and slowing the music. Text is now
   drawn in RAM first, the port redraws only what changed and saves once the player pauses, and the music keeps time. The user has
   tried it on hardware: much better.
-- Next: nothing planned. See what players find.
+- **On the branch `polish`, not merged** (2026-12-23), for the user to try: battles by the 7800's own numbers (`pirates.asm`), with
+  every raider before the first gunship; new raiders, bombers and missiles; painted backdrops for space, each region and
+  each world; the title's name drawn, not typed. XRAM is full: 65.2K of 65.28K.
+- The user hasn't advertised 2.0, and will say when to make a 2.0.1.
 - Room: 23.6K free above a 1 KB stack. Resident 22.7K, slot 17.4K, set by the starport (D), which has the story too.
-- Tests: `tests/run.py`, 35, all passing in the emulator.
+- Tests: `tests/run.py`, 38, all passing in the emulator.
 
 ## The user has decided
 - The rules follow the 7800's, so 2 crates a planet. NEW VOYAGE asks before replacing a voyage.
 - Old saves don't matter much to them. They load anyway, and are tested.
 
 ## To check on hardware
+- A backdrop reads 42K when a battle, a planet or a story picture comes or goes, with the screen black meanwhile. Is it short?
+- The new battles: is the pace right, and is a full one (six pirates, ten rocks) smooth?
 - The story's pictures: each reads 31K (it was 15K when the user last played) from the ROM as it comes up, with the screen black meanwhile. Is the wait short, and
   does the music hold?
 - The story's pace: how long it takes to be trusted by Oma Brisk, Tender Six and Dr Quill, whom it waits for.

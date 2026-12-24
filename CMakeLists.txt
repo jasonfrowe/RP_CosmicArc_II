@@ -29,7 +29,7 @@ arc_sheet(rock_m       16 16 XRAM_IMG_ROCK_M)
 arc_sheet(rock_s       12 12 XRAM_IMG_ROCK_S)
 arc_sheet(saucer       16 12 XRAM_IMG_SAUCER)
 arc_sheet(raider       16 16 XRAM_IMG_RAIDER)
-arc_sheet(gunship      20 20 XRAM_IMG_GUNSHIP)
+arc_sheet(gunship      24 24 XRAM_IMG_GUNSHIP)
 arc_sheet(missile      12 12 XRAM_IMG_MISSILE)
 arc_sheet(pod          12 12 XRAM_IMG_POD)
 arc_sheet(shots         8  8 XRAM_IMG_SHOTS)
@@ -40,8 +40,6 @@ arc_sheet(beam         16 16 XRAM_IMG_BEAM)
 arc_sheet(gun          12  8 XRAM_IMG_GUN)
 arc_sheet(pulse        32  4 XRAM_IMG_PULSE)
 arc_sheet(tunnel       24 16 XRAM_IMG_TUNNEL)
-arc_sheet(tiles_space   8  8 XRAM_TILES_SPACE)
-arc_sheet(tiles_planet  8  8 XRAM_TILES_PLANET)
 arc_sheet(tiles_hud     8  8 XRAM_TILES_HUD)
 
 # 16-color palettes loaded directly into XRAM
@@ -60,6 +58,17 @@ add_custom_command(
     VERBATIM
 )
 rp6502_asset(RP_CosmicArc_II pcm.bin ${CMAKE_CURRENT_BINARY_DIR}/pcm.bin)
+
+# The backdrops: space and the planets (video.c)
+file(GLOB backdrops CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/images/space/*.png ${CMAKE_CURRENT_SOURCE_DIR}/images/worlds/*.png)
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/backdrops.bin
+    COMMAND ${ART_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/backdrops.py ${CMAKE_CURRENT_SOURCE_DIR}/images
+        ${CMAKE_CURRENT_BINARY_DIR}/backdrops.bin
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/backdrops.py ${CMAKE_CURRENT_SOURCE_DIR}/tools/png2bin.py ${backdrops}
+    VERBATIM
+)
+rp6502_asset(RP_CosmicArc_II backdrops.bin ${CMAKE_CURRENT_BINARY_DIR}/backdrops.bin)
 
 # The people at the starports: portraits and words (talk.c), and their names
 file(GLOB faces CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/images/faces/*.png)

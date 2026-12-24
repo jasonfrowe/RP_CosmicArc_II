@@ -20,6 +20,10 @@
 #define FP_SHIFT    4
 #define TO_FP(v)    ((int16_t)((int16_t)(v) << FP_SHIFT))
 #define FROM_FP(v)  ((int16_t)((v) >> FP_SHIFT))
+/* Rocks are slower, and need finer steps: 10.6 */
+#define ROCK_SHIFT   6
+#define TO_ROCK(v)   ((int16_t)((int16_t)(v) << ROCK_SHIFT))
+#define FROM_ROCK(v) ((int16_t)((v) >> ROCK_SHIFT))
 
 #define PF_TOP      16
 #define PF_BOT      236
@@ -55,13 +59,24 @@
 #define FT_SHLIFE   36
 #define FT_HOME_SPD 36
 #define FT_REBUILD  240
+#define FT_GRACE    20  /* frames after a hit when nothing else hurts it */
 #define TU_GAP      40
 #define TU_SPEED    56
 
+/* The 7800's pirates.asm, in our pixels: its 'square unit' is 1.355 of them */
+#define PR_SPEED    27  /* all three kinds */
+#define PSHOT_SPEED 43
+#define PR_FIRST    200 /* frames into a wave before the first */
+#define PR_GAP      120
+#define RAID_FIRST  90
+#define RAID_SHOT   70  /* between a raider's shots, and up to 63 more */
+#define GUN_FIRST   30  /* from parking to its first missile */
+#define GUN_SHOT    100
+#define MISS_LIFE   200 /* pairs of frames */
 #define R_RAID      84
 #define R_GUN       98
 #define GUN_NEAR    48  /* this near its spot a gunship heads straight in: turning, it could circle it */
-#define R_AVOID     44
+#define R_AVOID     54  /* pirates sidestep a rock due nearer than this */
 #define PSHOT_DMG   6
 #define PSHOT_FDMG  16
 #define MISS_DMG    12
@@ -110,7 +125,7 @@ typedef struct {
     uint8_t lane;
     uint8_t hp;
     uint8_t anim;
-    int16_t x, y;     /* 12.4 fixed point center */
+    int16_t x, y;     /* 10.6 fixed point center */
     int16_t vx, vy;
 } rock_t;
 
@@ -186,6 +201,7 @@ static uint8_t  ft_ang;
 static uint8_t  ft_cool;
 static uint8_t  ft_teth;
 static uint8_t  ft_drain_tm;
+static uint8_t  ft_flash;    /* frames of grace left */
 static uint16_t ft_rebuild_tm;
 static uint8_t  tu_cool;
 
@@ -199,10 +215,12 @@ static const uint8_t dir_ang[8] = { 192, 224, 0, 32, 64, 96, 128, 160 };
 static const int16_t lane_sx[8] = { 160, 270, 314, 270, 160,  50,   6,  50 };
 static const int16_t lane_sy[8] = {  22,  22, 128, 234, 234, 234, 128,  22 };
 /* Speed scale (/16) so every lane arrives in equal time */
-static const uint8_t lane_scale[8] = { 16, 22, 20, 22, 16, 22, 20, 22 };
+static const uint8_t lane_scale[8] = { 16, 23, 21, 23, 16, 23, 21, 23 };
 
 static const uint8_t rock_dmg[4] = { 0, 16, 12, 8 };
 static const uint8_t rock_rad[4] = { 0, 11, 7, 5 };
+static const uint8_t pr_half[4] = { 0, 8, 10, 5 };     /* a raider, a gunship, a missile */
+static const uint8_t pr_hits[4] = { 0, 2, 5, 1 };
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
@@ -244,17 +262,18 @@ static void energy_pay(uint8_t amt)
     g_voy.energy = (e > mx) ? mx : (uint8_t)e;
 }
 
+/* As the 7800's: a large rock takes 188 frames to the hull on wave 1, 160 from wave 4.
+ * Speeds are in its units, 1/256 of a square one; KID_SPEED more for each size smaller. */
+#define KID_SPEED  32
+#define KID_SECOND 48  /* the second piece, so that they part */
 static int16_t rock_base_speed(void)
 {
-    int16_t sp = (int16_t)(8 + (int16_t)s_wave);
-    if (sp > 12) sp = 12; /* capped from wave 4 (~0.75-1.0 px/frame) */
-    return sp;
+    return (int16_t)(96 + 6 * (s_wave < 4 ? s_wave : 4));
 }
 
 static void set_rock_vel(rock_t *r, int16_t spd)
 {
-    int16_t sc = (int16_t)((spd * (int16_t)lane_scale[r->lane]) >> 4);
-    if (sc < 4) sc = 4;
+    int16_t sc = (int16_t)((spd * 5 * (int16_t)lane_scale[r->lane]) >> 8); /* 80/256, and the lane's /16 */
     int16_t vx = (int16_t)(-dir_dx[r->lane]) * sc;
     int16_t vy = (int16_t)(-dir_dy[r->lane]) * sc;
     if (dir_dx[r->lane] != 0 && dir_dy[r->lane] != 0) {
@@ -282,6 +301,14 @@ static bool spawn_rock(uint8_t type, uint8_t lane, int16_t xfp, int16_t yfp, int
     return false;
 }
 
+/* It ran into something: gone, and no pieces */
+static void crash_rock(rock_t *r)
+{
+    r->type = RK_FREE;
+    spawn_boom(FROM_ROCK(r->x), FROM_ROCK(r->y));
+    sfx_play(SFX_ROCK_HIT, SFX_PRI_HIT);
+}
+
 static void hit_rock(uint8_t idx, uint8_t dmg, bool pays_energy)
 {
     rock_t *r = &rocks[idx];
@@ -294,18 +321,15 @@ static void hit_rock(uint8_t idx, uint8_t dmg, bool pays_energy)
     uint8_t t = r->type;
     uint8_t ln = r->lane;
     int16_t rx = r->x, ry = r->y;
-    r->type = RK_FREE;
-
-    spawn_boom(FROM_FP(rx), FROM_FP(ry));
-    sfx_play(SFX_ROCK_HIT, SFX_PRI_HIT);
+    crash_rock(r);
     if (pays_energy)
         energy_pay(KILL_PAY);
 
     if (t == RK_L || t == RK_M) {
         uint8_t nt = (uint8_t)(t + 1);
-        int16_t sp = rock_base_speed() + (int16_t)(nt - RK_L) * 3;
+        int16_t sp = rock_base_speed() + (int16_t)(nt - RK_L) * KID_SPEED;
         spawn_rock(nt, ln, rx, ry, sp);
-        spawn_rock(nt, ln, rx, ry, (int16_t)(sp + 4));
+        spawn_rock(nt, ln, rx, ry, (int16_t)(sp + KID_SECOND));
     }
 }
 
@@ -343,7 +367,7 @@ static bool spawn_pirate(uint8_t type)
         if (pirates[i].type == PR_FREE) {
             pirate_t *p = &pirates[i];
             p->type = type;
-            p->hp = (type == PR_RAID) ? 2 : (type == PR_GUN ? 5 : 1);
+            p->hp = pr_hits[type];
             uint8_t edge = rng_u8() & 3u;
             int16_t sx, sy;
             if (edge == 0) { sx = 16 + (int16_t)rng_u8(); sy = PF_TOP + 8; }
@@ -356,7 +380,7 @@ static bool spawn_pirate(uint8_t type)
             /* A gunship parks between the two lanes nearest the way it came in: anywhere
              * else, it would fly over the Ark to get there. */
             p->orbit = (type == PR_GUN) ? (uint8_t)(((p->ang ^ 0x80u) & 0xE0u) + 16u) : p->ang;
-            p->timer = (type == PR_GUN) ? 60 : (uint8_t)(40 + (rng_u8() & 63u));
+            p->timer = (type == PR_GUN) ? GUN_FIRST : RAID_FIRST;
             p->vx = p->vy = 0;
             return true;
         }
@@ -382,9 +406,35 @@ static void kill_pirate(uint8_t idx)
     }
 }
 
+/* A hit from anything takes one of its hits: the Ark's laser, a turret, the fighter's guns or the
+ * fighter itself, a rock */
+static void hit_pirate(uint8_t idx, bool pays_energy)
+{
+    if (--pirates[idx].hp > 0) {
+        sfx_play(SFX_ROCK_HIT, SFX_PRI_SHOT);
+        return;
+    }
+    kill_pirate(idx);
+    if (pays_energy)
+        energy_pay(KILL_PAY);
+}
+
+/* The pirate a shot's at, or MAX_PIRATES */
+static uint8_t pirate_at(int16_t x, int16_t y)
+{
+    uint8_t i;
+    for (i = 0; i < MAX_PIRATES; i++) {
+        if (pirates[i].type == PR_FREE) continue;
+        int16_t h = (int16_t)pr_half[pirates[i].type];
+        int16_t dx = (int16_t)(x - FROM_FP(pirates[i].x)), dy = (int16_t)(y - FROM_FP(pirates[i].y));
+        if (dx >= -h && dx <= h && dy >= -h && dy <= h) break;
+    }
+    return i;
+}
+
 static void fighter_hurt(uint8_t dmg)
 {
-    if (ft_st != FT_OUT) return;
+    if (ft_st != FT_OUT || ft_flash > 0) return;
     if (ft_teth <= dmg) {
         ft_teth = 0;
         ft_st = FT_DEAD;
@@ -394,6 +444,7 @@ static void fighter_hurt(uint8_t dmg)
         msg_flash("FIGHTER LOST - REBUILDING", C_ORANGE, 90);
     } else {
         ft_teth -= dmg;
+        ft_flash = FT_GRACE;
         sfx_play(SFX_ARK_HIT, SFX_PRI_HIT);
     }
 }
@@ -466,13 +517,13 @@ __attribute__((noinline)) void space_enter(uint8_t wave, bool quick_mode)
     uint8_t rc = (uint8_t)(3 + s_wave);
     if (rc > 12) rc = 12;
     s_rocks_left = rc;
-    s_rock_tm = 35;
+    s_rock_tm = 30;
 
     uint8_t raiders = (uint8_t)(1 + s_wave);
     if (raiders > 6) raiders = 6;
     s_raiders_left = raiders;
     s_guns_left = (s_wave >= 6) ? 3 : (s_wave >= 4 ? 2 : (s_wave >= 2 ? 1 : 0));
-    s_pirate_tm = 180;
+    s_pirate_tm = PR_FIRST;
     s_pr_window = 0;
     s_pr_started = false;
     s_final_spawned = false;
@@ -481,11 +532,12 @@ __attribute__((noinline)) void space_enter(uint8_t wave, bool quick_mode)
     ft_st = FT_DOCK;
     ft_teth = FT_TETH_MAX;
     ft_drain_tm = FT_DRAIN;
+    ft_flash = 0;
     ft_cool = 0;
     tu_cool = 0;
     ft_ang = 192;
 
-    video_set_mode(VID_MODE_SPACE, 0);
+    video_set_mode(VID_MODE_SPACE, video_region());
     hud_top_clear();
     space_hud_draw();
     music_play("ROM:Space.vgm");
@@ -502,7 +554,7 @@ static void update_ark_weapons(void)
     if (s_fire_cool > 0) s_fire_cool--;
 
     if (ft_st == FT_DOCK || ft_st == FT_DEAD) {
-        if ((in_held & IN_FIRE) && s_fire_cool == 0 && g_voy.energy > 0) {
+        if ((in_held & IN_FIRE) && s_fire_cool == 0 && g_voy.energy > SHOT_COST) {
             for (uint8_t i = 0; i < MAX_BOLTS; i++) {
                 if (bolts[i].life == 0) {
                     bolts[i].life = BOLT_LIFE;
@@ -512,8 +564,7 @@ static void update_ark_weapons(void)
                     bolts[i].x = ARK_CX + dir_dx[s_aim] * 18;
                     bolts[i].y = ARK_CY + dir_dy[s_aim] * 12;
                     s_fire_cool = FIRE_GAP;
-                    if (g_voy.energy > SHOT_COST) g_voy.energy -= SHOT_COST;
-                    else g_voy.energy = 0;
+                    g_voy.energy -= SHOT_COST;
                     sfx_play(SFX_LASER, SFX_PRI_SHOT);
                     break;
                 }
@@ -534,8 +585,8 @@ static void update_ark_weapons(void)
             }
             for (uint8_t i = 0; i < MAX_ROCKS; i++) {
                 if (rocks[i].type == RK_FREE) continue;
-                int16_t dx = FROM_FP(rocks[i].x) - ARK_CX;
-                int16_t dy = FROM_FP(rocks[i].y) - ARK_CY;
+                int16_t dx = FROM_ROCK(rocks[i].x) - ARK_CX;
+                int16_t dy = FROM_ROCK(rocks[i].y) - ARK_CY;
                 uint16_t d = hypot_u16(dx, dy);
                 if (d < best_d) { best_d = d; bx = dx; by = dy; }
             }
@@ -556,6 +607,7 @@ static void update_ark_weapons(void)
 
 static void update_fighter(void)
 {
+    if (ft_flash > 0) ft_flash--;
     if (ft_st == FT_DEAD) {
         if (ft_rebuild_tm > 0 && --ft_rebuild_tm == 0) {
             ft_st = FT_DOCK;
@@ -648,6 +700,31 @@ static void update_fighter(void)
     }
 }
 
+/* A rock due too near the pirate, now, 8 or 16 frames on? Then *want is square across the nearest
+ * one's path, to the side the pirate's already on. */
+static bool rock_coming(const pirate_t *p, uint8_t *want)
+{
+    uint16_t best = R_AVOID;
+    for (uint8_t i = 0; i < MAX_ROCKS; i++) {
+        const rock_t *r = &rocks[i];
+        if (r->type == RK_FREE) continue;
+        int16_t dx = (int16_t)(FROM_FP(p->x) - FROM_ROCK(r->x));
+        int16_t dy = (int16_t)(FROM_FP(p->y) - FROM_ROCK(r->y));
+        if (dx > 96 || dx < -96 || dy > 96 || dy < -96) continue;
+        int16_t mx = (int16_t)((p->vx - (r->vx >> 2)) >> 1); /* over 8 frames */
+        int16_t my = (int16_t)((p->vy - (r->vy >> 2)) >> 1);
+        for (uint8_t k = 0; k < 3; k++) {
+            uint16_t d = hypot_u16((int16_t)(dx + mx * k), (int16_t)(dy + my * k));
+            if (d < best) {
+                best = d;
+                uint8_t path = atan2_u8(r->vy, r->vx);
+                *want = (uint8_t)(path + (((uint8_t)(atan2_u8(dy, dx) - path) & 0x80u) ? 0xC0u : 0x40u));
+            }
+        }
+    }
+    return best < R_AVOID;
+}
+
 static void update_pirates(void)
 {
     uint8_t active_missiles = 0;
@@ -664,13 +741,17 @@ static void update_pirates(void)
 
         uint8_t want = p->ang;
         uint8_t turn = 4;
-        int16_t spd = (p->type == PR_MISS) ? 20 : 22;
+        int16_t spd = PR_SPEED;
 
         if (p->type == PR_MISS) {
             want = atan2_u8(dy_ark, dx_ark);
-            if (++p->timer > 220) { p->type = PR_FREE; continue; }
+            if ((g_frame & 1u) && ++p->timer > MISS_LIFE) {
+                p->type = PR_FREE;
+                spawn_boom(px, py);
+                continue;
+            }
         } else if (p->type == PR_RAID) {
-            p->orbit += 1;
+            if (g_frame & 1u) p->orbit++;
             int16_t tx = ARK_CX + ((cos256(p->orbit) * R_RAID) >> 8);
             int16_t ty = ARK_CY + ((sin256(p->orbit) * R_RAID) >> 8);
             want = atan2_u8(ty - py, tx - px);
@@ -679,10 +760,10 @@ static void update_pirates(void)
             } else {
                 int16_t svx, svy;
                 uint8_t aim = atan2_u8(dy_ark, dx_ark);
-                polar_to_rect(36, aim, &svx, &svy);
+                polar_to_rect(PSHOT_SPEED, aim, &svx, &svy);
                 spawn_shot(SH_PIRATE, px, py, svx, svy, 85);
                 sfx_play(SFX_PSHOT, SFX_PRI_LOW);
-                p->timer = (uint8_t)(70 + (rng_u8() & 63u));
+                p->timer = (uint8_t)(RAID_SHOT + (rng_u8() & 63u));
             }
         } else if (p->type == PR_GUN) {
             int16_t tx = ARK_CX + ((cos256(p->orbit) * R_GUN) >> 8);
@@ -693,6 +774,7 @@ static void update_pirates(void)
                 if (far < GUN_NEAR) p->ang = want;
             } else {
                 spd = 0;
+                want = atan2_u8(dy_ark, dx_ark); /* parked, it faces the Ark */
                 if (p->timer > 0) {
                     p->timer--;
                 } else if (active_missiles < 3) {
@@ -709,26 +791,14 @@ static void update_pirates(void)
                             break;
                         }
                     }
-                    p->timer = 100;
+                    p->timer = GUN_SHOT;
                 }
             }
         }
 
-        /* Rock avoidance (16-frame lookahead) */
-        if (p->type != PR_MISS) {
-            for (uint8_t r = 0; r < MAX_ROCKS; r++) {
-                if (rocks[r].type == RK_FREE) continue;
-                int16_t rx16 = FROM_FP(rocks[r].x + (rocks[r].vx << 4));
-                int16_t ry16 = FROM_FP(rocks[r].y + (rocks[r].vy << 4));
-                int16_t px16 = FROM_FP(p->x + (p->vx << 4));
-                int16_t py16 = FROM_FP(p->y + (p->vy << 4));
-                if (hypot_u16(px16 - rx16, py16 - ry16) < R_AVOID) {
-                    want = atan2_u8(py16 - ry16, px16 - rx16);
-                    turn = 8;
-                    spd = 26;
-                    break;
-                }
-            }
+        if (p->type != PR_MISS && rock_coming(p, &want)) {
+            turn = 8;
+            spd = PR_SPEED;
         }
 
         p->ang = turn_toward(p->ang, want, turn);
@@ -751,15 +821,14 @@ static void update_pirates(void)
 
         if (ft_st == FT_OUT) {
             int16_t fx = FROM_FP(ft_x), fy = FROM_FP(ft_y);
-            if (hypot_u16(px - fx, py - fy) < 12) {
+            if (ft_flash == 0 && hypot_u16(px - fx, py - fy) < (uint16_t)(pr_half[p->type] + 5)) {
                 if (p->type == PR_MISS) {
                     p->type = PR_FREE;
                     spawn_boom(px, py);
                     fighter_hurt(MISS_FDMG);
                 } else {
                     fighter_hurt(RAM_FDMG);
-                    if (p->hp <= 2) kill_pirate(i);
-                    else p->hp -= 2;
+                    hit_pirate(i, false);
                 }
             }
         }
@@ -781,7 +850,7 @@ static void update_rocks_and_projectiles(void)
         bool hit = false;
         for (uint8_t r = 0; r < MAX_ROCKS; r++) {
             if (rocks[r].type == RK_FREE) continue;
-            int16_t rx = FROM_FP(rocks[r].x), ry = FROM_FP(rocks[r].y);
+            int16_t rx = FROM_ROCK(rocks[r].x), ry = FROM_ROCK(rocks[r].y);
             int16_t rad = (int16_t)rock_rad[rocks[r].type] + 3;
             if (b->x >= rx - rad && b->x <= rx + rad && b->y >= ry - rad && b->y <= ry + rad) {
                 b->life = 0;
@@ -791,20 +860,10 @@ static void update_rocks_and_projectiles(void)
             }
         }
         if (hit) continue;
-        for (uint8_t p = 0; p < MAX_PIRATES; p++) {
-            if (pirates[p].type == PR_FREE) continue;
-            int16_t px = FROM_FP(pirates[p].x), py = FROM_FP(pirates[p].y);
-            if (b->x >= px - 9 && b->x <= px + 9 && b->y >= py - 9 && b->y <= py + 9) {
-                b->life = 0;
-                if (pirates[p].hp <= 2) {
-                    kill_pirate(p);
-                    energy_pay(KILL_PAY);
-                } else {
-                    pirates[p].hp -= 2;
-                    sfx_play(SFX_ROCK_HIT, SFX_PRI_SHOT);
-                }
-                break;
-            }
+        uint8_t p = pirate_at(b->x, b->y);
+        if (p < MAX_PIRATES) {
+            b->life = 0;
+            hit_pirate(p, true);
         }
     }
 
@@ -837,7 +896,7 @@ static void update_rocks_and_projectiles(void)
             bool hit = false;
             for (uint8_t r = 0; r < MAX_ROCKS; r++) {
                 if (rocks[r].type == RK_FREE) continue;
-                int16_t rx = FROM_FP(rocks[r].x), ry = FROM_FP(rocks[r].y);
+                int16_t rx = FROM_ROCK(rocks[r].x), ry = FROM_ROCK(rocks[r].y);
                 int16_t rad = (int16_t)rock_rad[rocks[r].type] + 2;
                 if (sx >= rx - rad && sx <= rx + rad && sy >= ry - rad && sy <= ry + rad) {
                     s->type = SH_FREE;
@@ -847,20 +906,10 @@ static void update_rocks_and_projectiles(void)
                 }
             }
             if (hit) continue;
-            for (uint8_t p = 0; p < MAX_PIRATES; p++) {
-                if (pirates[p].type == PR_FREE) continue;
-                int16_t px = FROM_FP(pirates[p].x), py = FROM_FP(pirates[p].y);
-                if (sx >= px - 9 && sx <= px + 9 && sy >= py - 9 && sy <= py + 9) {
-                    s->type = SH_FREE;
-                    if (pirates[p].hp <= dmg) {
-                        kill_pirate(p);
-                        if (pays) energy_pay(KILL_PAY);
-                    } else {
-                        pirates[p].hp -= dmg;
-                        sfx_play(SFX_ROCK_HIT, SFX_PRI_SHOT);
-                    }
-                    break;
-                }
+            uint8_t p = pirate_at(sx, sy);
+            if (p < MAX_PIRATES) {
+                s->type = SH_FREE;
+                hit_pirate(p, pays);
             }
         }
     }
@@ -871,7 +920,7 @@ static void update_rocks_and_projectiles(void)
         r->x += r->vx;
         r->y += r->vy;
         r->anim++;
-        int16_t rx = FROM_FP(r->x), ry = FROM_FP(r->y);
+        int16_t rx = FROM_ROCK(r->x), ry = FROM_ROCK(r->y);
 
         if (rx >= ARK_HX0 && rx <= ARK_HX1 && ry >= ARK_HY0 && ry <= ARK_HY1) {
             uint8_t dmg = rock_dmg[r->type];
@@ -882,7 +931,7 @@ static void update_rocks_and_projectiles(void)
         }
 
         if (ft_st == FT_OUT && hypot_u16(rx - FROM_FP(ft_x), ry - FROM_FP(ft_y)) < (uint16_t)(rock_rad[r->type] + 6)) {
-            hit_rock(i, 2, false);
+            crash_rock(r);
             fighter_hurt(FT_TETH_MAX);
             continue;
         }
@@ -890,10 +939,9 @@ static void update_rocks_and_projectiles(void)
         for (uint8_t p = 0; p < MAX_PIRATES; p++) {
             if (pirates[p].type == PR_FREE) continue;
             int16_t px = FROM_FP(pirates[p].x), py = FROM_FP(pirates[p].y);
-            if (hypot_u16(rx - px, ry - py) < (uint16_t)(rock_rad[r->type] + 7)) {
-                hit_rock(i, 2, false);
-                if (pirates[p].hp <= 1) kill_pirate(p);
-                else pirates[p].hp--;
+            if (hypot_u16(rx - px, ry - py) < (uint16_t)(rock_rad[r->type] + pr_half[pirates[p].type])) {
+                crash_rock(r);
+                hit_pirate(p, false);
                 break;
             }
         }
@@ -932,12 +980,12 @@ static void update_spawner(void)
         if (s_pirate_tm > 0) {
             s_pirate_tm--;
         } else {
-            uint8_t want = (s_guns_left > 0 && (s_raiders_left == 0 || (rng_u8() & 1u))) ? PR_GUN : PR_RAID;
+            uint8_t want = s_raiders_left ? PR_RAID : PR_GUN; /* every raider, then the gunships */
             if (spawn_pirate(want)) {
                 live_pirates++;
                 if (want == PR_GUN) s_guns_left--;
                 else s_raiders_left--;
-                s_pirate_tm = 120;
+                s_pirate_tm = PR_GAP;
                 if (!s_pr_started) {
                     s_pr_started = true;
                     s_pr_window = 1200;
@@ -954,16 +1002,16 @@ static void update_spawner(void)
         if (live_pirates == 0 && s_raiders_left == 0 && s_guns_left == 0)
             s_pr_window = 0;
         if (s_pr_window == 0) {
-            if (s_pirate_music) {
-                music_play("ROM:Space.vgm");
-                s_pirate_music = false;
-            }
             if (!s_final_spawned) {
                 s_final_spawned = true;
-                uint8_t extra = (s_wave > 2) ? s_wave : 2;
-                s_rocks_left += extra;
+                s_rocks_left += (uint8_t)(s_wave + 1);
             }
         }
+    }
+
+    if (s_pirate_music && live_pirates == 0 && s_raiders_left == 0 && s_guns_left == 0) {
+        music_play("ROM:Space.vgm");
+        s_pirate_music = false;
     }
 
     if (s_rocks_left > 0) {
@@ -972,7 +1020,7 @@ static void update_spawner(void)
         } else {
             uint8_t ln = rng_u8() & 7u;
             uint8_t rt = (s_pr_window > 0) ? RK_S : RK_L;
-            if (spawn_rock(rt, ln, TO_FP(lane_sx[ln]), TO_FP(lane_sy[ln]), rock_base_speed())) {
+            if (spawn_rock(rt, ln, TO_ROCK(lane_sx[ln]), TO_ROCK(lane_sy[ln]), rock_base_speed())) {
                 live_rocks++;
                 s_rocks_left--;
                 uint8_t gap = (s_wave >= 7) ? 40 : (uint8_t)(110 - s_wave * 10);
@@ -1002,24 +1050,18 @@ static void update_spawner(void)
 /* Render Sprites                                                     */
 /* ------------------------------------------------------------------ */
 
-/* Map 8-way binary angle (0=R, 32=DR, 64=D, 96=DL, 128=L, 160=UL, 192=U, 224=UR)
- * to 3 base sprite frames (0=R, 1=U, 2=UR) + Mode 5 HFLIP/VFLIP */
-static void angle_to_frame_opt(uint8_t ang, uint8_t *frame, uint8_t *opt)
+/* A ship's 16 headings (0 = right, clockwise) from the sheet's 5 frames, right to up, and flips */
+static void place_pirate(uint8_t idx, const pirate_t *p, uint16_t img, uint8_t w, uint16_t bytes)
 {
-    uint8_t d = (uint8_t)(((ang + 16u) >> 5) & 7u);
-    static const uint8_t f_tbl[8] = { 0, 2, 1, 2, 0, 2, 1, 2 };
-    static const uint8_t o_tbl[8] = {
-        MODE5_4BPP,                             /* 0: R  */
-        MODE5_4BPP | MODE5_VFLIP,               /* 1: DR */
-        MODE5_4BPP | MODE5_VFLIP,               /* 2: D  */
-        MODE5_4BPP | MODE5_HFLIP | MODE5_VFLIP, /* 3: DL */
-        MODE5_4BPP | MODE5_HFLIP,               /* 4: L  */
-        MODE5_4BPP | MODE5_HFLIP,               /* 5: UL */
-        MODE5_4BPP,                             /* 6: U  */
-        MODE5_4BPP,                             /* 7: UR */
-    };
-    *frame = f_tbl[d];
-    *opt = o_tbl[d];
+    uint8_t d = (uint8_t)(((p->ang + 8u) >> 4) & 15u);
+    uint8_t opt = MODE5_4BPP;
+    if (d >= 1 && d <= 8) opt |= MODE5_VFLIP;
+    if (d >= 5 && d <= 11) opt |= MODE5_HFLIP;
+    uint8_t f = d & 7u;
+    if (f > 4) f = (uint8_t)(8u - f);
+    if (d == 4 || d == 12) f = 4;
+    spr_place(idx, (uint16_t)(img + f * bytes), PAL_PIRATE, MODE5_SIZE(w, w), opt,
+              FROM_FP(p->x) - (w >> 1), FROM_FP(p->y) - (w >> 1));
 }
 
 static void space_render(void)
@@ -1040,7 +1082,7 @@ static void space_render(void)
                   MODE5_SIZE(8, 8), MODE5_4BPP, ax, ay);
     }
 
-    if (ft_st == FT_OUT || ft_st == FT_HOMING) {
+    if ((ft_st == FT_OUT || ft_st == FT_HOMING) && !(ft_flash & 2u)) { /* it blinks when hit */
         uint16_t sp = (uint16_t)(XRAM_IMG_SAUCER + (((g_frame >> 2) & 3u) * SAUCER_FRAME_BYTES));
         spr_place(idx++, sp, PAL_SAUCER, MODE5_SIZE(SAUCER_W, SAUCER_H), MODE5_4BPP,
                   FROM_FP(ft_x) - (int16_t)(SAUCER_W / 2), FROM_FP(ft_y) - (int16_t)(SAUCER_H / 2));
@@ -1051,7 +1093,7 @@ static void space_render(void)
         rock_t *r = &rocks[i];
         if (r->type == RK_FREE) continue;
         uint8_t f = (r->anim >> 3) & 3u;
-        int16_t rx = FROM_FP(r->x), ry = FROM_FP(r->y);
+        int16_t rx = FROM_ROCK(r->x), ry = FROM_ROCK(r->y);
         if (r->type == RK_L)
             spr_place(idx++, (uint16_t)(XRAM_IMG_ROCK_L + f * ROCK_L_FRAME_BYTES), PAL_ROCK,
                       MODE5_SIZE(ROCK_L_W, ROCK_L_H), MODE5_4BPP, rx - 12, ry - 12);
@@ -1063,26 +1105,14 @@ static void space_render(void)
                       MODE5_SIZE(ROCK_S_W, ROCK_S_H), MODE5_4BPP, rx - 6, ry - 6);
     }
 
-    /* Directional 8-way Raiders, heavy Gunships, and directional 8-way Missiles */
     for (uint8_t i = 0; i < MAX_PIRATES && idx < SPR_TOTAL_COUNT; i++) {
-        pirate_t *p = &pirates[i];
-        if (p->type == PR_FREE) continue;
-        int16_t px = FROM_FP(p->x), py = FROM_FP(p->y);
-        if (p->type == PR_RAID) {
-            uint8_t f, opt;
-            angle_to_frame_opt(p->ang, &f, &opt);
-            spr_place(idx++, (uint16_t)(XRAM_IMG_RAIDER + f * RAIDER_FRAME_BYTES), PAL_PIRATE,
-                      MODE5_SIZE(RAIDER_W, RAIDER_H), opt, px - 8, py - 8);
-        } else if (p->type == PR_GUN) {
-            uint8_t f = (g_frame >> 3) & 1u;
-            spr_place(idx++, (uint16_t)(XRAM_IMG_GUNSHIP + f * GUNSHIP_FRAME_BYTES), PAL_PIRATE,
-                      MODE5_SIZE(GUNSHIP_W, GUNSHIP_H), MODE5_4BPP, px - 10, py - 10);
-        } else {
-            uint8_t f, opt;
-            angle_to_frame_opt(p->ang, &f, &opt);
-            spr_place(idx++, (uint16_t)(XRAM_IMG_MISSILE + f * MISSILE_FRAME_BYTES), PAL_PIRATE,
-                      MODE5_SIZE(MISSILE_W, MISSILE_H), opt, px - 6, py - 6);
-        }
+        const pirate_t *p = &pirates[i];
+        if (p->type == PR_RAID)
+            place_pirate(idx++, p, XRAM_IMG_RAIDER, RAIDER_W, RAIDER_FRAME_BYTES);
+        else if (p->type == PR_GUN)
+            place_pirate(idx++, p, XRAM_IMG_GUNSHIP, GUNSHIP_W, GUNSHIP_FRAME_BYTES);
+        else if (p->type == PR_MISS)
+            place_pirate(idx++, p, XRAM_IMG_MISSILE, MISSILE_W, MISSILE_FRAME_BYTES);
     }
 
     /* Pulsing Salvage Pods */
@@ -1214,7 +1244,7 @@ __attribute__((noinline)) void escape_enter(void)
     esc_timer = 0;
     esc_x = ARK_CX;
     esc_y = ARK_CY;
-    video_set_mode(VID_MODE_SPACE, 0);
+    video_set_mode(VID_MODE_SPACE, video_region());
     hud_top_clear();
     hud_top_str(10, 0, "EMERGENCY ESCAPE POD", C_RED);
     music_stop();

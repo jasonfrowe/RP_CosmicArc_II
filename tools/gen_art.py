@@ -72,7 +72,7 @@ def hstack_frames(frames):
 
 
 # ---------------------------------------------------------------------------
-# Palettes (16 entries each; index 0 is transparent except PAL_SPACE_BG)
+# Palettes (16 entries each; index 0 is transparent)
 # ---------------------------------------------------------------------------
 
 PALETTES = {
@@ -87,7 +87,7 @@ PALETTES = {
         (255, 148, 44),  # 7 C_ORANGE
         (216, 104, 255), # 8 C_MAGENTA
         (172, 186, 212), # 9 C_GREY (brushed steel)
-        (64, 80, 114),   # 10 C_DIM (dark steel)
+        (88, 106, 144),  # 10 C_DIM (dark steel)
         (24, 38, 72),    # 11 C_FRAME (recessed glass well)
         (36, 148, 160),  # 12 C_TEAL (dark cyan trim)
         (44, 112, 200),  # 13 C_BLUE (bevel mid)
@@ -183,24 +183,6 @@ PALETTES = {
         (216, 164, 72),
         (255, 255, 255),
         (24, 24, 40),
-    ],
-    "PAL_SPACE_BG": [
-        (0, 0, 0),
-        (255, 255, 255),
-        (128, 184, 255),
-        (255, 224, 128),
-        (96, 120, 160),
-        (44, 32, 72),
-        (28, 48, 76),
-        (68, 40, 88),
-        (20, 20, 36),
-        (180, 210, 255),
-        (100, 130, 190),
-        (220, 190, 110),
-        (64, 88, 120),
-        (255, 160, 160),
-        (160, 255, 220),
-        (255, 255, 255),
     ],
 }
 
@@ -397,150 +379,91 @@ def make_saucer():
     return frames
 
 
-def make_raiders():
-    """16x16 TIE-Fighter twin-wing interceptor: 3 geometrically exact orientations (H, V, Diag)."""
-    # Frame 0: Horizontal travel (R/L) — twin horizontal solar panels top & bottom
-    t_horiz = parse_frame("""
-    ................
-    ..577777777775..
-    .56221111112265.
-    ..566666666665..
-    .......67.......
-    ......5675......
-    .....562365.....
-    .....52FF35.....
-    .....52FD35.....
-    .....562365.....
-    ......5675......
-    .......67.......
-    ..566666666665..
-    .56221111112265.
-    ..577777777775..
-    ................
-    """, 16, 16)
+def _ship(size, parts):
+    """A ship drawn from above as shapes, nose to the right, in pixels from its middle; the last shape is on
+    top. Five frames, turned up to 90 degrees in steps of 22.5: flips make the other eleven headings (space.c)."""
+    def inside(poly, x, y):
+        odd = False
+        for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+            if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+                odd = not odd
+        return odd
 
-    # Frame 1: Vertical travel (U/D) — exact 90-degree rotation of Frame 0
-    t_vert = parse_frame("""
-    ................
-    ..5..........5..
-    .565........565.
-    .726........627.
-    .726........627.
-    .716..5665..617.
-    .716.562365.617.
-    .716652FF356617.
-    .716752FD357617.
-    .716.562365.617.
-    .716..5665..617.
-    .726........627.
-    .726........627.
-    .565........565.
-    ..5..........5..
-    ................
-    """, 16, 16)
-
-    # Frame 2: Diagonal travel (UR/DL) — exact 45-degree rotation of Frame 0
-    # Upper-left solar wing (/) + strut (\) + center pod + strut (\) + lower-right solar wing (/)
-    t_diag = parse_frame("""
-    ......57........
-    .....5726.......
-    ....572165......
-    ...572165.......
-    ..572167........
-    .572167565......
-    .5626562365.....
-    ..56.52FF35.....
-    .....52FD35.65..
-    .....5623656265.
-    ......565761275.
-    ........761275..
-    .......561275...
-    ......561275....
-    .......6275.....
-    ........75......
-    """, 16, 16)
-
-    return [t_horiz, t_vert, t_diag]
-
-
-def make_gunships():
-    """20x20 Heavy Pirate Command Cruiser (armored twin-wing dreadnought, 2 animated frames)."""
-    frames = []
-    for ph in range(2):
-        c1 = "F" if ph == 0 else "D"
-        c2 = "8" if ph == 0 else "9"
-        c3 = "3" if ph == 0 else "4"
-        txt = f"""
-        ....................
-        ...56..........65...
-        ..5765........5675..
-        .57265........56275.
-        .572165..56..561275.
-        .571165567765561175.
-        .571166623326661175.
-        .57116623{c1}{c1}32661175.
-        .5721662{c1}DD{c1}2661275.
-        .57{c3}1662{c1}DD{c1}2661{c3}75.
-        .57{c3}1662{c1}DD{c1}2661{c3}75.
-        .57216623{c1}{c1}32661275.
-        .571166623326661175.
-        .571165567765561175.
-        .572165.5{c2}{c2}5.561275.
-        .57265..5665..56275.
-        ..5765........5675..
-        ...56..........65...
-        ....................
-        ....................
-        """
-        frames.append(parse_frame(txt, 20, 20))
+    shapes = []
+    for colour, poly, both in parts:
+        shapes.append((colour, poly))
+        if both:
+            shapes.append((colour, [(x, -y) for x, y in poly]))
+    shapes.reverse()
+    frames, n = [], 5
+    for turn in range(5):
+        a = math.radians(22.5 * turn)
+        c, s = math.cos(a), math.sin(a)
+        out = [[0] * size for _ in range(size)]
+        for py in range(size):
+            for px in range(size):
+                votes = {}
+                for sy in range(n):
+                    for sx in range(n):
+                        x, y = px + (sx + 0.5) / n - size / 2, py + (sy + 0.5) / n - size / 2
+                        u, v = x * c - y * s, x * s + y * c
+                        k = next((k for k, poly in shapes if inside(poly, u, v)), 0)
+                        votes[k] = votes.get(k, 0) + 1
+                if votes.get(0, 0) <= n * n * 0.55:
+                    votes.pop(0, None)
+                    out[py][px] = max(votes, key=votes.get)
+        frames.append(out)
     return frames
 
 
+def make_raiders():
+    """16x16 raider: a dart of a fighter, wings swept back, cannon on their tips."""
+    return _ship(16, [
+        (9, [(-7.6, 0.4), (-7.6, 2.4), (-4.5, 2.4), (-4.5, 0.4)], True),    # flame
+        (1, [(2.5, 1.0), (-5.6, 7.4), (-7.0, 7.4), (-4.6, 1.0)], True),     # wing
+        (2, [(2.5, 1.0), (-3.4, 5.6), (-4.6, 5.6), (-2.6, 1.0)], True),
+        (3, [(3.0, 1.0), (-5.0, 7.4), (-5.9, 7.4), (1.2, 1.0)], True),      # its lit edge
+        (6, [(-2.4, 6.4), (-2.4, 7.6), (-7.0, 7.6), (-7.0, 6.4)], True),    # cannon
+        (5, [(-3.0, 0), (-3.0, 2.8), (-5.6, 2.8), (-5.6, 0)], True),        # engine
+        (6, [(7.8, 0), (3.6, 1.7), (-4.6, 1.9), (-4.6, 0)], True),          # hull
+        (7, [(7.8, 0), (3.6, 0.8), (-4.0, 0.8), (-4.0, 0)], True),
+        (15, [(3.6, 0), (2.6, 1.1), (0.4, 1.1), (0, 0)], True),             # canopy
+    ])
+
+
+def make_gunships():
+    """24x24 bomber, which the 7800 calls a gunship: a long straight wing, two great engines, a glass nose, a
+    twin tail, and its missiles in the racks."""
+    return _ship(24, [
+        (9, [(-5.4, 4.0), (-5.4, 6.4), (-2.0, 6.4), (-2.0, 4.0)], True),    # flames
+        (1, [(4.6, 1.5), (1.6, 11.8), (-1.8, 11.8), (-2.6, 1.5)], True),    # wing
+        (2, [(4.6, 1.5), (1.6, 11.8), (-0.4, 11.8), (-0.2, 1.5)], True),
+        (3, [(4.8, 1.5), (1.8, 11.8), (0.7, 11.8), (3.4, 1.5)], True),      # its lit edge
+        (5, [(5.8, 3.6), (5.8, 6.8), (-3.4, 6.8), (-3.4, 3.6)], True),      # an engine on each
+        (6, [(5.8, 4.2), (5.8, 6.0), (-2.6, 6.0), (-2.6, 4.2)], True),
+        (1, [(-7.6, 0), (-8.4, 5.8), (-11.4, 5.8), (-11.0, 0)], True),      # tail
+        (3, [(-7.6, 0), (-8.4, 5.8), (-9.5, 5.8), (-8.7, 0)], True),
+        (6, [(-7.4, 4.9), (-7.4, 6.4), (-11.8, 6.4), (-11.8, 4.9)], True),  # fins
+        (5, [(10.4, 0), (9.0, 2.3), (-9.5, 2.0), (-11.0, 0)], True),        # hull
+        (6, [(10.4, 0), (8.6, 1.6), (-8.6, 1.4), (-10.2, 0)], True),
+        (7, [(7.4, 0), (7.4, 0.6), (-8.0, 0.6), (-8.0, 0)], True),
+        (15, [(11.6, 0), (10.6, 1.5), (7.6, 1.5), (7.6, 0)], True),         # glass nose
+        (13, [(10.6, 0), (10.0, 0.6), (8.8, 0.6), (8.8, 0)], True),
+        (4, [(1.6, 0), (1.6, 1.1), (-3.6, 1.1), (-3.6, 0)], True),          # bomb bay
+        (9, [(0.8, 0), (0.8, 0.6), (-2.8, 0.6), (-2.8, 0)], True),
+    ])
+
+
 def make_missiles():
-    """12x12 seeker missile: 3 base orientations (R, U, UR) -> 8-way via HFLIP/VFLIP."""
-    m_right = parse_frame("""
-    ............
-    ............
-    ............
-    ....56......
-    .98567233...
-    98D56723443.
-    98D56723443.
-    .98567233...
-    ....56......
-    ............
-    ............
-    ............
-    """, 12, 12)
-    m_up = parse_frame("""
-    .....33.....
-    ....3443....
-    ....2332....
-    ....6776....
-    ...567765...
-    ...567765...
-    ....5665....
-    .....8D.....
-    .....98.....
-    .....99.....
-    ............
-    ............
-    """, 12, 12)
-    m_ur = parse_frame("""
-    .........33.
-    ........3443
-    .......2343.
-    ......6732..
-    .....5672...
-    ....5676....
-    ...8D55.....
-    ..988.......
-    ..99........
-    ............
-    ............
-    ............
-    """, 12, 12)
-    return [m_right, m_up, m_ur]
+    """12x12 seeker missile."""
+    return _ship(12, [
+        (9, [(-5.8, 0), (-3.0, 1.3), (-3.0, 0)], True),
+        (8, [(-4.6, 0), (-3.0, 0.8), (-3.0, 0)], True),
+        (2, [(-0.8, 0.8), (-3.2, 3.2), (-3.9, 3.2), (-3.2, 0.8)], True),
+        (6, [(3.4, 0), (3.4, 1.35), (-3.2, 1.35), (-3.2, 0)], True),
+        (7, [(3.4, 0), (3.4, 0.6), (-3.2, 0.6), (-3.2, 0)], True),
+        (3, [(5.6, 0), (3.0, 1.35), (2.4, 1.35), (2.4, 0)], True),
+    ])
 
 
 def make_pods():
@@ -1002,72 +925,6 @@ def make_tunnel():
 # Tile Sheets (8x8 Mode 2 tiles)
 # ---------------------------------------------------------------------------
 
-def make_space_tiles():
-    tiles = []
-    tiles.append([[0] * 8 for _ in range(8)])
-    t = [[0] * 8 for _ in range(8)]; t[3][4] = 1; tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]; t[5][2] = 2; tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]; t[2][6] = 3; tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]; t[6][5] = 4; tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]; t[1][3] = 9; t[5][7] = 0xC; tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]; t[4][1] = 0xA; t[2][5] = 0xB; tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]; t[2][2] = 5; t[3][3] = 6; t[5][5] = 5; t[4][6] = 7; tiles.append(t)
-    return tiles
-
-
-def make_planet_tiles():
-    tiles = []
-    tiles.append([[0] * 8 for _ in range(8)])
-    tiles.append([[1] * 8 for _ in range(8)])
-    t = [[1] * 8 for _ in range(8)]; t[2][5] = 8; tiles.append(t)
-    t = [[1] * 8 for _ in range(8)]; t[5][2] = 9; tiles.append(t)
-    t = [[1] * 8 for _ in range(8)]
-    for y in range(4, 8):
-        for x in range(8):
-            if y >= 4 + abs(x - 3) // 2:
-                t[y][x] = 2
-    tiles.append(t)
-    tiles.append([[2] * 8 for _ in range(8)])
-    t = [[3] * 8, [3] * 8, [4, 3, 4, 4, 3, 4, 4, 3], [4] * 8,
-         [4, 4, 5, 4, 4, 4, 5, 4], [4] * 8, [5, 4, 4, 5, 4, 4, 5, 4], [5] * 8]
-    tiles.append(t)
-    t = [[0] * 8 for _ in range(4)] + [[3] * 8, [3] * 8, [4, 3, 4, 4, 3, 4, 4, 3], [4] * 8]
-    tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]
-    for x in range(8):
-        sy = x // 2
-        for y in range(sy, 8):
-            t[y][x] = 3 if y < sy + 2 else 4
-    tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]
-    for x in range(8):
-        sy = (7 - x) // 2
-        for y in range(sy, 8):
-            t[y][x] = 3 if y < sy + 2 else 4
-    tiles.append(t)
-    t = [[4] * 8 for _ in range(8)]; t[1][2] = 5; t[3][6] = 5; t[5][1] = 5; t[6][5] = 5; tiles.append(t)
-    t = [[5] * 8 for _ in range(8)]; t[2][3] = 4; t[5][6] = 4; tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]
-    for y in range(8):
-        t[y][1] = 0xC; t[y][2] = 6; t[y][3] = 7; t[y][4] = 6; t[y][5] = 0xC
-        if y % 4 == 0: t[y][2] = 7; t[y][4] = 7
-    tiles.append(t)
-    t = [[0] * 8 for _ in range(8)]
-    for y in range(4, 8):
-        for x in range(1, 7):
-            t[y][x] = 7 if y == 4 else 6
-    t[3][3] = 0xE; t[3][4] = 0xE
-    tiles.append(t)
-    t = [[3] * 8 for _ in range(8)]
-    for y in range(2, 8): t[y] = [4] * 8
-    for y in range(0, 6):
-        for x in range(1, 7):
-            t[y][x] = 6 if (x == 1 or x == 6) else 7
-    tiles.append(t)
-    tiles.append([[0xC] * 8 for _ in range(8)])
-    return tiles
-
-
 def make_hud_tiles():
     """Custom 4bpp graphical cockpit HUD tiles (8x8, PAL_HUD) for Plane 1 behind Mode 1 text.
     Tile indices:
@@ -1388,7 +1245,7 @@ def main():
         ("rock_s",       12, 12, make_rock_s(),      PALETTES["PAL_ROCK"]),
         ("saucer",       16, 12, make_saucer(),      PALETTES["PAL_SAUCER"]),
         ("raider",       16, 16, make_raiders(),     PALETTES["PAL_PIRATE"]),
-        ("gunship",      20, 20, make_gunships(),    PALETTES["PAL_PIRATE"]),
+        ("gunship",      24, 24, make_gunships(),    PALETTES["PAL_PIRATE"]),
         ("missile",      12, 12, make_missiles(),    PALETTES["PAL_PIRATE"]),
         ("pod",          12, 12, make_pods(),        PALETTES["PAL_PIRATE"]),
         ("shots",         8,  8, make_shots(),       PALETTES["PAL_ROCK"]),
@@ -1399,8 +1256,6 @@ def main():
         ("gun",          12,  8, make_gun(),         PALETTES["PAL_WORLD_0"]),
         ("pulse",        32,  4, make_pulse(),       PALETTES["PAL_WORLD_0"]),
         ("tunnel",       24, 16, make_tunnel(),      PALETTES["PAL_ARK"]),
-        ("tiles_space",   8,  8, make_space_tiles(), PALETTES["PAL_SPACE_BG"]),
-        ("tiles_planet",  8,  8, make_planet_tiles(),PALETTES["PAL_WORLD_0"]),
         ("tiles_hud",     8,  8, make_hud_tiles(),   PALETTES["PAL_HUD"]),
     ]
 
@@ -1445,7 +1300,7 @@ def main():
     for pname in pal_names:
         cols = PALETTES[pname]
         for i, (r, g, b) in enumerate(cols):
-            v = rgb555_a(r, g, b, opaque=(i != 0 or pname == "PAL_SPACE_BG"))
+            v = rgb555_a(r, g, b, opaque=i != 0)
             pal_bin.extend(struct.pack("<H", v))
     (IMG / "palettes.bin").write_bytes(pal_bin)
 

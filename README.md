@@ -74,13 +74,14 @@ share one stretch of RAM, and each is loaded from the ROM as its mode starts. `s
 All generated assets are committed, and can be regenerated with standard-library Python 3:
 
 ```bash
+python3 tools/gen_backdrops.py # images/space and images/worlds (needs numpy and Pillow; the build doesn't)
 python3 tools/gen_art.py    # 4bpp indexed PNG sprite & tile sheets + src/gen/assets.h
 python3 tools/gen_sfx.py    # music/sfx.bin + src/gen/sfx_ids.h; with --pcm, music/pcm/*.wav too
 python3 tools/gen_music.py  # music/{Title,Map,Space,Pirates,Planet}.vgm
 ```
 
-The people's words are in `story/people.txt`, the story's in `story/story.txt`; the portraits in `images/faces` and the story's
-pictures in `images/story`. Edit any of them and rebuild. [docs/ART.md](docs/ART.md) has the pictures' rules.
+The people's words are in `story/people.txt`, the story's in `story/story.txt`; the portraits in `images/faces`, the story's
+pictures in `images/story`, and the backdrops in `images/space` and `images/worlds`. Edit any of them and rebuild. [docs/ART.md](docs/ART.md) has the pictures' rules.
 
 ## License
 

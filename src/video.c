@@ -1,8 +1,16 @@
+#include <fcntl.h>
 #include <rp6502.h>
 #include <string.h>
+#include <unistd.h>
+#include "galaxy.h"
+#include "game.h"
 #include "math_fixed.h"
 #include "gen/assets.h"
 #include "video.h"
+
+#ifndef SEEK_SET
+#define SEEK_SET 0
+#endif
 
 #define SPR_HIDDEN_Y (-64)
 #define PIC_Y 24
@@ -16,6 +24,10 @@ static bool scroll_dirty;
 
 /* What's on screen, and what the next video_commit() is to show. */
 static vid_mode_t shown, coming;
+
+/* The backdrop in XRAM: its record in ROM:backdrops.bin. A picture of the story's takes its place. */
+#define BACK_NONE 0xFFu
+static uint8_t back_in = BACK_NONE;
 
 static void put_cell(mode1_4bpp_data_t *c, uint8_t ch, uint8_t fg, uint8_t bg)
 {
@@ -47,38 +59,11 @@ static mode1_4bpp_data_t txt_buf[TXT_ROWS][TXT_COLS];
 static uint8_t txt_lo[TXT_ROWS], txt_hi[TXT_ROWS];
 static bool txt_dirty;
 
-static void init_starfield_map(void)
-{
-    /* Deterministic pleasing starfield across 40x30 tiles */
-    uint8_t *row = (uint8_t *)txt_row_tmp;
-    uint16_t s = 0x5A3Cu;
-    for (uint8_t r = 0; r < SPACE_MAP_ROWS; r++) {
-        for (uint8_t c = 0; c < SPACE_MAP_COLS; c++) {
-            s ^= s << 7;
-            s ^= s >> 9;
-            s ^= s << 8;
-            uint8_t v = (uint8_t)(s & 0x1Fu);
-            if (v == 0) row[c] = 1;
-            else if (v == 1) row[c] = 2;
-            else if (v == 2) row[c] = 3;
-            else if (v == 3) row[c] = 4;
-            else if (v == 4) row[c] = 5;
-            else if (v == 5) row[c] = 6;
-            else if (v == 6 && ((r + c) & 3) == 0) row[c] = 7;
-            else row[c] = 0;
-        }
-        xram0_write((uint16_t)(XRAM_MAP_SPACE + (uint16_t)r * SPACE_MAP_COLS), row, SPACE_MAP_COLS);
-    }
-}
-
 void video_init(void)
 {
     xreg_vga_canvas(CANVAS_320X240);
 
     /* Palettes are preloaded into XRAM_PALETTES by RP6502 ROM asset loader */
-
-    /* Build starfield tilemap once */
-    init_starfield_map();
 
     /* Init text configs */
     write_mode1_cfg(XRAM_TXT_CONFIG, 0, TXT_COLS, TXT_ROWS, XRAM_TXT);
@@ -111,19 +96,30 @@ void video_init(void)
     video_commit();
 }
 
-void video_set_planet_palette(uint8_t world_idx)
+uint8_t video_region(void)
 {
-    if (world_idx >= 6) world_idx = 0;
-    uint16_t pal = PAL_ADDR(PAL_WORLD_0 + world_idx);
-    bg0_cfg.xram_palette_ptr = pal;
-    bg1_cfg.xram_palette_ptr = pal;
-    xram0_write(XRAM_BG0_CONFIG, &bg0_cfg, sizeof(bg0_cfg));
-    xram0_write(XRAM_BG1_CONFIG, &bg1_cfg, sizeof(bg1_cfg));
+    return (uint8_t)(BACK_REGION + sec_tier(g_voy.sector));
 }
 
-static void __attribute__((noinline)) vga_m2(uint16_t cfg, uint8_t plane, int16_t y0, int16_t y1)
+/* Off the screen only: it takes a few frames. */
+static void load_backdrop(uint8_t which)
 {
-    xreg_vga_mode2(MODE2_4BPP | MODE2_8X8, cfg, plane, y0, y1);
+    if (which == back_in)
+        return;
+    int fd = open("ROM:backdrops.bin", O_RDONLY);
+    if (fd < 0)
+        return;
+    lseek(fd, (long)which * (long)BACKDROP_BYTES, SEEK_SET);
+    /* A read is of 32K at most */
+    read_xram(XRAM_BACK_PAL, BACKDROP_BYTES / 2, fd);
+    read_xram(XRAM_BACK_PAL + BACKDROP_BYTES / 2, BACKDROP_BYTES / 2, fd);
+    close(fd);
+    back_in = which;
+}
+
+static void __attribute__((noinline)) vga_m2(uint8_t opt, uint16_t cfg, uint8_t plane, int16_t y0, int16_t y1)
+{
+    xreg_vga_mode2(opt, cfg, plane, y0, y1);
 }
 
 static void __attribute__((noinline)) vga_m1(uint16_t cfg, uint8_t plane, int16_t y0, int16_t y1)
@@ -148,24 +144,20 @@ static void __attribute__((noinline)) set_bg_cfg(mode2_config_t *c, uint16_t add
 
 /* The new screen stays off until the next video_commit(), so that the caller has filled its
  * maps by then: shown at once, the last screen's map would be drawn in the new one's tiles. */
-void video_set_mode(vid_mode_t mode, uint8_t world_idx)
+void video_set_mode(vid_mode_t mode, uint8_t back)
 {
     spr_hide_all();
     coming = mode;
-    if (mode == shown && mode == VID_MODE_MENU)
+    bool same = mode != VID_MODE_PICTURE && back == back_in;
+    if (same && mode == shown && mode == VID_MODE_MENU)
         return; /* only the text changes */
-    if ((shown == VID_MODE_MENU && mode == VID_MODE_CHART) || (shown == VID_MODE_CHART && mode == VID_MODE_MENU)) {
+    if (same && ((shown == VID_MODE_MENU && mode == VID_MODE_CHART) || (shown == VID_MODE_CHART && mode == VID_MODE_MENU))) {
         /* Neither draws in what the other shows: the old one stays up until the new one is ready */
     } else {
         xreg_vga_canvas(CANVAS_320X240); /* turns every plane off */
         shown = VID_MODE_NONE;
     }
     msg_clear();
-
-    if (mode != VID_MODE_PLANET) {
-        set_bg_cfg(&bg0_cfg, XRAM_BG0_CONFIG, true, 0, SPACE_MAP_COLS, SPACE_MAP_ROWS,
-                   XRAM_MAP_SPACE, PAL_ADDR(PAL_SPACE_BG), XRAM_TILES_SPACE);
-    }
 
     if (mode == VID_MODE_PICTURE) {
         mode3_config_t cfg = {
@@ -176,43 +168,53 @@ void video_set_mode(vid_mode_t mode, uint8_t world_idx)
             .xram_palette_ptr = XRAM_PIC_PAL,
         };
         xram0_write(XRAM_PIC_CONFIG, &cfg, sizeof(cfg));
-    } else if (mode == VID_MODE_CHART) {
-        set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, false, 32, TXT_COLS, 17,
-                   XRAM_MAP_PSKY, PAL_ADDR(PAL_HUD), XRAM_TILES_HUD);
-    } else if (mode == VID_MODE_PLANET) {
-        if (world_idx >= 6) world_idx = 0;
-        uint16_t pal = PAL_ADDR(PAL_WORLD_0 + world_idx);
-        set_bg_cfg(&bg0_cfg, XRAM_BG0_CONFIG, true, 16, PSKY_MAP_COLS, PSKY_MAP_ROWS,
-                   XRAM_MAP_PSKY, pal, XRAM_TILES_PLANET);
-        set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, true, 16, PGND_MAP_COLS, PGND_MAP_ROWS,
-                   XRAM_MAP_PGND, pal, XRAM_TILES_PLANET);
+        back_in = BACK_NONE;
+        return;
+    }
+
+    load_backdrop(back);
+    if (mode == VID_MODE_PLANET) {
+        set_bg_cfg(&bg0_cfg, XRAM_BG0_CONFIG, true, 16, SKY_COLS, SKY_ROWS,
+                   XRAM_MAP_BACK, XRAM_BACK_PAL, XRAM_TILES_SKY);
+        set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, true, 16, GROUND_COLS, GROUND_ROWS,
+                   XRAM_MAP_GROUND, XRAM_BACK_PAL, XRAM_TILES_GROUND);
+    } else {
+        set_bg_cfg(&bg0_cfg, XRAM_BG0_CONFIG, false, 0, SPACE_COLS, SPACE_ROWS,
+                   XRAM_MAP_BACK, XRAM_BACK_PAL, XRAM_TILES_SPACE);
+        if (mode == VID_MODE_CHART)
+            set_bg_cfg(&bg1_cfg, XRAM_BG1_CONFIG, false, 32, TXT_COLS, CHART_ROWS,
+                       XRAM_MAP_CHART, PAL_ADDR(PAL_HUD), XRAM_TILES_HUD);
     }
 }
+
+#define M2_HUD    (MODE2_4BPP | MODE2_8X8)
+#define M2_BACK   (MODE2_8BPP | MODE2_16X16)
+#define M2_GROUND (MODE2_8BPP | MODE2_8X8)
 
 static void show_planes(vid_mode_t mode)
 {
     if (mode == VID_MODE_MENU) {
-        vga_m2(XRAM_BG0_CONFIG, 0, 0, SCREEN_H);
+        vga_m2(M2_BACK, XRAM_BG0_CONFIG, 0, 0, SCREEN_H);
         xreg_vga_mode5(MODE5_CUSTOM, XRAM_SPR, SPR_TOTAL_COUNT, 1, 0, SCREEN_H);
         vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
     } else if (mode == VID_MODE_CHART) {
-        vga_m2(XRAM_BG0_CONFIG, 0, 0, SCREEN_H);
-        vga_m2(XRAM_BG1_CONFIG, 1, 32, 168);
+        vga_m2(M2_BACK, XRAM_BG0_CONFIG, 0, 0, SCREEN_H);
+        vga_m2(M2_HUD, XRAM_BG1_CONFIG, 1, 32, 168);
         vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
     } else if (mode == VID_MODE_PICTURE) {
         xreg_vga_mode3(MODE3_8BPP, XRAM_PIC_CONFIG, 0, PIC_Y, PIC_Y + PIC_H);
         vga_m1(XRAM_TXT_CONFIG, 2, 0, SCREEN_H);
     } else if (mode == VID_MODE_SPACE) {
-        vga_m2(XRAM_HUD_TOP_BG_CFG, 0, 0, 16);
-        vga_m2(XRAM_BG0_CONFIG, 0, 16, SCREEN_H);
+        vga_m2(M2_HUD, XRAM_HUD_TOP_BG_CFG, 0, 0, 16);
+        vga_m2(M2_BACK, XRAM_BG0_CONFIG, 0, 16, SCREEN_H);
         xreg_vga_mode5(MODE5_CUSTOM, XRAM_SPR, SPR_TOTAL_COUNT, 1, 16, SCREEN_H);
         vga_m1(XRAM_HUD_TOP_CONFIG, 2, 0, 16);
         vga_m1(XRAM_MSG_CONFIG, 2, MSG_Y, MSG_Y + MSG_ROWS * 8);
     } else if (mode == VID_MODE_PLANET) {
-        vga_m2(XRAM_HUD_TOP_BG_CFG, 0, 0, 16);
-        vga_m2(XRAM_BG0_CONFIG, 0, 16, 224);
-        vga_m2(XRAM_HUD_BOT_BG_CFG, 0, 224, 240);
-        vga_m2(XRAM_BG1_CONFIG, 1, 16, 224);
+        vga_m2(M2_HUD, XRAM_HUD_TOP_BG_CFG, 0, 0, 16);
+        vga_m2(M2_BACK, XRAM_BG0_CONFIG, 0, 16, 224);
+        vga_m2(M2_HUD, XRAM_HUD_BOT_BG_CFG, 0, 224, 240);
+        vga_m2(M2_GROUND, XRAM_BG1_CONFIG, 1, 16, 224);
         xreg_vga_mode5(MODE5_CUSTOM, XRAM_SPR, SPR_TOTAL_COUNT, 2, 16, 224);
         vga_m1(XRAM_HUD_TOP_CONFIG, 2, 0, 16);
         vga_m1(XRAM_HUD_BOT_CONFIG, 2, 224, 240);
@@ -233,20 +235,20 @@ void video_set_planet_scroll(int16_t cam_x)
 
 void video_twinkle_stars(uint8_t frame)
 {
-    if ((frame & 7u) != 0)
+    if ((frame & 7u) != 0 || back_in == BACK_NONE)
         return;
-    /* Cycle twinkle indices 9..12 in PAL_SPACE_BG */
+    /* Colours 1 to 4 of every backdrop: the stars that backdrops.py's TWINKLE marks */
     static const uint16_t tw[4] = {
-        0xFEBFu, /* bright blue-white */
-        0x798Fu, /* mid blue */
-        0x4A7Fu, /* warm gold */
-        0x3926u, /* dim star */
+        0xFFFFu, /* white */
+        0xD6B5u, /* fading */
+        0x7BAFu, /* dim, blue */
+        0xC631u, /* coming back */
     };
     uint8_t p = (frame >> 3) & 3u;
     uint16_t c[4];
     for (uint8_t i = 0; i < 4; i++)
         c[i] = tw[(i + p) & 3u];
-    xram0_write((uint16_t)(PAL_ADDR(PAL_SPACE_BG) + 9u * 2u), c, sizeof(c));
+    xram0_write((uint16_t)(XRAM_BACK_PAL + 2u), c, sizeof(c));
 }
 
 static void txt_send(void)
@@ -541,19 +543,19 @@ void chart_bg_clear(void)
     uint8_t *row = (uint8_t *)txt_row_tmp;
     memset(row, HT_CH_EMPTY_T, TXT_COLS);
     for (uint8_t r = 0; r < 17; r++)
-        xram0_write((uint16_t)(XRAM_MAP_PSKY + (uint16_t)r * TXT_COLS), row, TXT_COLS);
+        xram0_write((uint16_t)(XRAM_MAP_CHART + (uint16_t)r * TXT_COLS), row, TXT_COLS);
 }
 
 void chart_bg_tile(uint8_t col, uint8_t row, uint8_t tile)
 {
     if (col < TXT_COLS && row < 17)
-        xram0_poke8((uint16_t)(XRAM_MAP_PSKY + (uint16_t)row * TXT_COLS + col), tile);
+        xram0_poke8((uint16_t)(XRAM_MAP_CHART + (uint16_t)row * TXT_COLS + col), tile);
 }
 
 uint8_t chart_bg_get(uint8_t col, uint8_t row)
 {
     if (col < TXT_COLS && row < 17)
-        return xram0_peek8((uint16_t)(XRAM_MAP_PSKY + (uint16_t)row * TXT_COLS + col));
+        return xram0_peek8((uint16_t)(XRAM_MAP_CHART + (uint16_t)row * TXT_COLS + col));
     return HT_CH_EMPTY_T;
 }
 

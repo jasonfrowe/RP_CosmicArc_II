@@ -133,7 +133,9 @@ typedef struct {
 
 #define xreg_vga_mode2(...) xreg(1, 0, 1, 2, __VA_ARGS__)
 #define MODE2_4BPP 0x02
+#define MODE2_8BPP 0x03
 #define MODE2_8X8  0x00
+#define MODE2_16X16 0x08
 
 typedef struct {
     bool x_wrap;
@@ -195,17 +197,18 @@ typedef struct {
 #define MSG_ROWS     4
 #define MSG_Y        24
 
-/* Space starfield tilemap: 40x30 (8x8 tiles = 320x240) */
-#define SPACE_MAP_COLS 40
-#define SPACE_MAP_ROWS 30
+/* Backdrops, in 16x16 tiles: space's 320x240, and a planet's sky, 512x208, which wraps as it
+ * scrolls at half speed. Its ground and towers: 256x208, four times round the planet, in 8x8. */
+#define SPACE_COLS 20
+#define SPACE_ROWS 15
+#define SKY_COLS   32
+#define SKY_ROWS   13
+#define GROUND_COLS 32
+#define GROUND_ROWS 26
+#define GROUND_TILES 128
 
-/* Planet sky tilemap (plane 0): 64x26 (512x208, wraps at 0.5x scroll) */
-#define PSKY_MAP_COLS 64
-#define PSKY_MAP_ROWS 26
-
-/* Planet ground/towers tilemap (plane 1): 128x26 (1024x208, wraps at 1x scroll!) */
-#define PGND_MAP_COLS 128
-#define PGND_MAP_ROWS 26
+/* The star chart, under the text of the map */
+#define CHART_ROWS 17
 
 #define SFX_DATA_MAX 2048 /* the sound effects' PSG streams */
 #define PCM_BUFFER   1024 /* samples, on their way from the ROM */
@@ -222,6 +225,24 @@ typedef struct {
 #define PIC_W 320
 #define PIC_H 96
 #define PIC_BYTES (PIC_W * PIC_H)
+
+/* As tools/backdrops.py packs them in ROM:backdrops.bin: the title's, the four regions', the six worlds' */
+#define BACKDROP_BYTES 41984u
+
+typedef struct {
+    palette256_t pal;
+    uint8_t map[SKY_ROWS * SKY_COLS];           /* or space's */
+    uint8_t ground[GROUND_ROWS * GROUND_COLS];  /* in space, the star chart */
+    union {
+        struct {
+            uint8_t ground_tiles[GROUND_TILES * 64];
+            uint8_t sky_tiles[BACKDROP_BYTES - 512 - 416 - 832 - GROUND_TILES * 64];
+        };
+        uint8_t space_tiles[BACKDROP_BYTES - 512 - 416 - 832];
+    };
+} backdrop_t;
+_Static_assert(sizeof(backdrop_t) == BACKDROP_BYTES, "backdrops.py packs another backdrop_t");
+_Static_assert(CHART_ROWS * TXT_COLS <= GROUND_ROWS * GROUND_COLS, "no room for the star chart");
 
 /* A portrait: one sprite */
 #define FACE_W 56
@@ -282,22 +303,21 @@ typedef struct {
     uint8_t img_pulse[PULSE_TOTAL_BYTES];
     uint8_t img_tunnel[TUNNEL_TOTAL_BYTES];
 
-    uint8_t tiles_space[TILES_SPACE_TOTAL_BYTES];
-    uint8_t tiles_planet[TILES_PLANET_TOTAL_BYTES];
     uint8_t tiles_hud[TILES_HUD_TOTAL_BYTES];
 
     /* The person at this starport, from ROM:people.bin (talk.c): in this order */
     palette256_t face_pal;
     uint8_t face[FACE_BYTES];
 
-    /* A picture, from ROM:scenes.bin (scene.c): in this order */
-    palette256_t pic_pal;
-    uint8_t pic[PIC_BYTES];
+    /* What's behind it all (video.c); or one of the story's pictures, from ROM:scenes.bin (scene.c) */
+    union {
+        backdrop_t back;
+        struct {
+            palette256_t pic_pal;
+            uint8_t pic[PIC_BYTES];
+        };
+    };
 
-    /* Tilemaps (filled dynamically in XRAM) */
-    uint8_t map_space[SPACE_MAP_ROWS][SPACE_MAP_COLS];
-    uint8_t map_psky[PSKY_MAP_ROWS][PSKY_MAP_COLS];
-    uint8_t map_pgnd[PGND_MAP_ROWS][PGND_MAP_COLS];
     uint8_t map_hud_top[HUD_TOP_ROWS][TXT_COLS];
     uint8_t map_hud_bot[HUD_BOT_ROWS][TXT_COLS];
 
@@ -344,12 +364,14 @@ _Static_assert((XRAM_OPL & 0xFF) == 0, "OPL2 must be on a page boundary");
 #define XRAM_IMG_PULSE      offsetof(xram_layout_t, img_pulse)
 #define XRAM_IMG_TUNNEL     offsetof(xram_layout_t, img_tunnel)
 
-#define XRAM_TILES_SPACE    offsetof(xram_layout_t, tiles_space)
-#define XRAM_TILES_PLANET   offsetof(xram_layout_t, tiles_planet)
 #define XRAM_TILES_HUD      offsetof(xram_layout_t, tiles_hud)
-#define XRAM_MAP_SPACE      offsetof(xram_layout_t, map_space)
-#define XRAM_MAP_PSKY       offsetof(xram_layout_t, map_psky)
-#define XRAM_MAP_PGND       offsetof(xram_layout_t, map_pgnd)
+#define XRAM_BACK_PAL       offsetof(xram_layout_t, back.pal)
+#define XRAM_MAP_BACK       offsetof(xram_layout_t, back.map)
+#define XRAM_MAP_GROUND     offsetof(xram_layout_t, back.ground)
+#define XRAM_MAP_CHART      XRAM_MAP_GROUND
+#define XRAM_TILES_GROUND   offsetof(xram_layout_t, back.ground_tiles)
+#define XRAM_TILES_SKY      offsetof(xram_layout_t, back.sky_tiles)
+#define XRAM_TILES_SPACE    offsetof(xram_layout_t, back.space_tiles)
 #define XRAM_MAP_HUD_TOP    offsetof(xram_layout_t, map_hud_top)
 #define XRAM_MAP_HUD_BOT    offsetof(xram_layout_t, map_hud_bot)
 #define XRAM_SFX_DATA       offsetof(xram_layout_t, sfx_data)

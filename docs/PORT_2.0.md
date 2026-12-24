@@ -140,6 +140,16 @@ so the last changes of 1.0 are missing too: groups A and B are those, C and D ar
   and the story's words use them. Easiest to rename here.
 - [x] E3. The manual, README and `tools/playtest.py`, for all of it.
 
+## F. After 2.0: battles by the 7800's numbers
+
+- [x] F1. **Order:** every raider, then the gunships; the first after 200 frames, then one every 120.
+- [x] F2. **Hits:** anything takes one hit from a pirate (2 for a raider, 5 for a gunship); the laser and turret took two.
+- [x] F3. **The fighter** has 20 frames' grace after a hit. A rock still destroys it.
+- [x] F4. **Rocks** take 188 frames to the hull on wave 1, 160 from wave 4 (they took 167 to 125). One that runs into something
+  leaves no pieces.
+- [x] F5. **Pirates' speeds**, their shots', their first shots, a missile's life, the hit boxes, and how they sidestep a rock.
+- [x] F6. The last batch of rocks is the wave + 1; the Ark keeps its last point of energy; the pirates' music lasts as long as they do.
+
 ## Already in the port
 The holds count on a planet, warping from the star chart, tab bars, leaving a planet
 early, the bank, the escape pod, three save slots, practice modes on the title. The 7800's

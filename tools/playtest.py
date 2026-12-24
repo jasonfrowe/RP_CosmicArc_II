@@ -2,7 +2,7 @@
 """Run an emulator script against the built ROM, for a look at one thing. The tests are tests/run.py.
 
   tools/playtest.py SCRIPT.txt [--out DIR] [--save FILE] [--seed N] [--phi2 KHZ]
-  tools/playtest.py docs         make the README's menu screenshots again, in docs/
+  tools/playtest.py docs         make the README's screenshots again, in docs/
 
 Scripts name the program's variables (poke g_voy+19 5): the emulator reads their addresses from
 the .sym beside the ROM. {out} in a script is the folder for screenshots. The save file is a new
@@ -36,6 +36,12 @@ DOCS = ("run 20\nshot \"{out}/m1_title.png\"\n"
         + tap("e") + "shot \"{out}/m4_chart.png\"\n"
         + tap("e") + "shot \"{out}/m4_closeup.png\"\n"
         + tap("e") + "shot \"{out}/m4_achieve.png\"\n")
+# The practice modes, from the title: wave 4's battle, and a planet
+QUICK = "run 20\npoke title_sel {}\n" + tap("z", 0)
+DOCS_SPACE = (QUICK.format(2) + "run 160\npoke s_wave 4\npoke s_raiders_left 2\npoke s_guns_left 2\npoke s_pirate_tm 1 0\n"
+              + "press a\npress z\nrun 150\nrelease a\npress x\nrun 2\nrelease x\npress d\nrun 40\nrelease d\nrun 6\nshot \"{{out}}/m2_fighter.png\"\nrelease z\npress x\nrun 2\nrelease x\n"
+              + "run 215\npress z\npress w\nrun 25\nshot \"{{out}}/m2_space.png\"\nrelease z\n").replace("{{", "{").replace("}}", "}")
+DOCS_PLANET = QUICK.format(3) + "run 75\npress s\nrun 35\nrelease s\npress d\nrun 45\nrelease d\npress z\nrun 12\nshot \"{out}/m3_planet.png\"\n"
 
 
 def main():
@@ -49,19 +55,21 @@ def main():
     if not ROM.exists() or not EMU.exists():
         sys.exit(f"{ROM} or its emulator is missing: build the llvm-mos/Release preset first")
     docs = args.script == "docs"
-    text = DOCS if docs else Path(args.script).read_text()
+    texts = (DOCS, DOCS_SPACE, DOCS_PLANET) if docs else (Path(args.script).read_text(),)
     out = args.out or (ROOT / "docs" if docs else tempfile.gettempdir())
     Path(out).mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        script, sav = Path(tmp) / "script.txt", Path(tmp) / "test.sav"
-        script.write_text(text.replace("{out}", str(out)))
-        if args.save:
-            shutil.copyfile(args.save, sav)
-        cmd = [str(EMU), str(ROM), "--mute", "--memseed", args.seed, "--save-file", str(sav), "--script", str(script)]
-        if args.phi2:
-            cmd += ["--phi2", args.phi2]
-        r = subprocess.run(cmd)
-    sys.exit(r.returncode)
+    failed = 0
+    for text in texts:
+        with tempfile.TemporaryDirectory() as tmp:
+            script, sav = Path(tmp) / "script.txt", Path(tmp) / "test.sav"
+            script.write_text(text.replace("{out}", str(out)))
+            if args.save:
+                shutil.copyfile(args.save, sav)
+            cmd = [str(EMU), str(ROM), "--mute", "--memseed", args.seed, "--save-file", str(sav), "--script", str(script)]
+            if args.phi2:
+                cmd += ["--phi2", args.phi2]
+            failed |= subprocess.run(cmd).returncode
+    sys.exit(failed)
 
 
 if __name__ == "__main__":

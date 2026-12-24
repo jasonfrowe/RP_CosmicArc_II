@@ -36,21 +36,21 @@
 
 #define RAIDER_W 16u
 #define RAIDER_H 16u
-#define RAIDER_FRAMES 3u
+#define RAIDER_FRAMES 5u
 #define RAIDER_FRAME_BYTES 128u
-#define RAIDER_TOTAL_BYTES 384u
+#define RAIDER_TOTAL_BYTES 640u
 
-#define GUNSHIP_W 20u
-#define GUNSHIP_H 20u
-#define GUNSHIP_FRAMES 2u
-#define GUNSHIP_FRAME_BYTES 200u
-#define GUNSHIP_TOTAL_BYTES 400u
+#define GUNSHIP_W 24u
+#define GUNSHIP_H 24u
+#define GUNSHIP_FRAMES 5u
+#define GUNSHIP_FRAME_BYTES 288u
+#define GUNSHIP_TOTAL_BYTES 1440u
 
 #define MISSILE_W 12u
 #define MISSILE_H 12u
-#define MISSILE_FRAMES 3u
+#define MISSILE_FRAMES 5u
 #define MISSILE_FRAME_BYTES 72u
-#define MISSILE_TOTAL_BYTES 216u
+#define MISSILE_TOTAL_BYTES 360u
 
 #define POD_W 12u
 #define POD_H 12u
@@ -106,18 +106,6 @@
 #define TUNNEL_FRAME_BYTES 192u
 #define TUNNEL_TOTAL_BYTES 192u
 
-#define TILES_SPACE_W 8u
-#define TILES_SPACE_H 8u
-#define TILES_SPACE_FRAMES 8u
-#define TILES_SPACE_FRAME_BYTES 32u
-#define TILES_SPACE_TOTAL_BYTES 256u
-
-#define TILES_PLANET_W 8u
-#define TILES_PLANET_H 8u
-#define TILES_PLANET_FRAMES 16u
-#define TILES_PLANET_FRAME_BYTES 32u
-#define TILES_PLANET_TOTAL_BYTES 512u
-
 #define TILES_HUD_W 8u
 #define TILES_HUD_H 8u
 #define TILES_HUD_FRAMES 56u
@@ -130,14 +118,13 @@
 #define PAL_SAUCER 3u
 #define PAL_PIRATE 4u
 #define PAL_CREATURES 5u
-#define PAL_SPACE_BG 6u
-#define PAL_WORLD_0 7u
-#define PAL_WORLD_1 8u
-#define PAL_WORLD_2 9u
-#define PAL_WORLD_3 10u
-#define PAL_WORLD_4 11u
-#define PAL_WORLD_5 12u
-#define PAL_COUNT 13u
+#define PAL_WORLD_0 6u
+#define PAL_WORLD_1 7u
+#define PAL_WORLD_2 8u
+#define PAL_WORLD_3 9u
+#define PAL_WORLD_4 10u
+#define PAL_WORLD_5 11u
+#define PAL_COUNT 12u
 
 #define C_TRANS 0u
 #define C_PANEL 1u

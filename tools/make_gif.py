@@ -33,9 +33,9 @@ def run_emu(lines, seed=42, save_dir=None):
         f.write("\n".join(lines) + "\n")
         path = f.name
     cmd = [str(EMU), str(ROM), "--mute", "--memseed", str(seed), "--script", path]
-    if save_dir:
-        cmd += ["--save-file", str(Path(save_dir) / "voyages.sav")]
-    subprocess.run(cmd, check=True)
+    # Never the player's own voyages, beside the ROM
+    with tempfile.TemporaryDirectory() as own:
+        subprocess.run(cmd + ["--save-file", str(Path(save_dir or own) / "voyages.sav")], check=True)
 
 
 def main():
@@ -64,6 +64,7 @@ def main():
             "press s", "run 2", "release s", "run 4",
             "press z", "run 2", "release z",
             "run 130",  # let Ark arrive and asteroids enter
+            "poke s_wave 4", "poke s_raiders_left 5", "poke s_guns_left 2", "poke s_pirate_tm 1 0",  # as on wave 4
             "press z",
         ]
         # Ark aiming & firing at asteroids (1.4s)
@@ -120,7 +121,11 @@ def main():
         lines = [
             "run 15",
             "press z", "run 2", "release z", "run 8",
-            "press z", "run 2", "release z", "run 12",
+            "press z", "run 2", "release z", "run 20",
+            # Past the opening's pictures, and out of the port
+            "press x", "run 2", "release x", "run 20",
+            "press x", "run 2", "release x", "run 15",
+            "press x", "run 2", "release x", "run 18",
             # Warp twice so the Star Chart has a nice cluster
             "press s", "run 2", "release s", "run 4",
             "press z", "run 2", "release z", "run 10",

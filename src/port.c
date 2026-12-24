@@ -336,7 +336,7 @@ static void show_port(uint8_t tab)
     pt_scene = SCENES;
     pt_tab = tab;
     pt_sel = 0;
-    video_set_mode(VID_MODE_MENU, 0);
+    video_set_mode(VID_MODE_MENU, video_region());
     port_draw();
 }
 

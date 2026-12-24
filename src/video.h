@@ -9,24 +9,29 @@
 
 typedef enum {
     VID_MODE_NONE = 0,
-    VID_MODE_MENU,   /* Plane 0 starfield + Plane 1 sprites + Plane 2 40x30 text */
-    VID_MODE_CHART,  /* Plane 0 starfield + Plane 1 4bpp star chart tiles + Plane 2 40x30 text */
-    VID_MODE_SPACE,  /* Plane 0 starfield + Plane 2 HUD/msg/sprites */
+    VID_MODE_MENU,   /* Plane 0 backdrop + Plane 1 sprites + Plane 2 40x30 text */
+    VID_MODE_CHART,  /* Plane 0 backdrop + Plane 1 4bpp star chart tiles + Plane 2 40x30 text */
+    VID_MODE_SPACE,  /* Plane 0 backdrop + Plane 2 HUD/msg/sprites */
     VID_MODE_PLANET, /* Plane 0 sky + Plane 1 terrain + Plane 2 HUD/msg/sprites */
     VID_MODE_PICTURE  /* Plane 0 a picture of the story's (scene.c) + Plane 2 40x30 text */
 } vid_mode_t;
+
+/* The backdrops, in the order of ROM:backdrops.bin */
+#define BACK_TITLE  0u
+#define BACK_REGION 1u /* and the tier */
+#define BACK_WORLD  5u /* and the world */
+uint8_t video_region(void); /* that of the sector the Ark's in */
 
 extern mode5_csprite_t spr[SPR_TOTAL_COUNT];
 
 void video_init(void);
 /* Takes effect at the next video_commit(): fill the maps and text after calling it. */
-void video_set_mode(vid_mode_t mode, uint8_t world_idx);
+void video_set_mode(vid_mode_t mode, uint8_t back);
 void video_commit(void);
 void video_twinkle_stars(uint8_t frame);
 
 /* Planet scrolling (Plane 0 sky at 0.5x, Plane 1 terrain at 1x) */
 void video_set_planet_scroll(int16_t cam_x);
-void video_set_planet_palette(uint8_t world_idx);
 
 /* Sprites */
 void spr_hide_all(void);

@@ -145,7 +145,7 @@ static int8_t   ark_bolt_dx, ark_bolt_dy;
 static uint8_t  prev_joy;
 
 /* ------------------------------------------------------------------ */
-/* Terrain Generation & Tilemap Upload                                */
+/* The Ground                                                        */
 /* ------------------------------------------------------------------ */
 
 static int16_t ground_at(int16_t wx)
@@ -154,76 +154,21 @@ static int16_t ground_at(int16_t wx)
     return (int16_t)ground_y[col];
 }
 
-static void build_planet_maps(void)
+/* The ground's heights, for the 128 columns round the planet: as images/worlds/ has it, which repeats
+ * every 32. The four towers are at columns 16, 48, 80 and 112, on level ground. */
+static void build_ground(void)
 {
-    /* Plane 0: 64x26 wrapping sky with stars and distant hills (reuse idle spr[] buffer) */
-    uint8_t *row = (uint8_t *)spr;
-    uint16_t s = (uint16_t)(0x3175u + p_world * 911u + p_sector * 37u);
-    for (uint8_t r = 0; r < PSKY_MAP_ROWS; r++) {
-        for (uint8_t c = 0; c < PSKY_MAP_COLS; c++) {
-            s ^= s << 7; s ^= s >> 9; s ^= s << 8;
-            if (r < 17) {
-                uint8_t v = (uint8_t)(s & 31u);
-                row[c] = (v == 0) ? 2 : ((v == 1) ? 3 : 1);
-            } else if (r == 17) {
-                row[c] = ((c + (c >> 2)) & 3) ? 4 : 1;
-            } else if (r == 18) {
-                row[c] = ((c & 3) == 0) ? 4 : 5;
-            } else {
-                row[c] = 5;
-            }
-        }
-        xram0_write((uint16_t)(XRAM_MAP_PSKY + (uint16_t)r * PSKY_MAP_COLS), row, PSKY_MAP_COLS);
-    }
-
-    /* Compute rolling ground heights for 128 columns (tile row 22 = y 192, row 23 = y 200) */
-    /* 4 towers sit at columns 16, 48, 80, 112 (every 32 tiles = 256px, always >=1 on 320px screen) */
     for (uint8_t c = 0; c < 128; c++) {
         uint8_t mod = c & 31u;
         uint8_t ht;
-        if (mod >= 14 && mod <= 18) {
-            ht = 0; /* Flat high plateau for tower */
-        } else if (mod == 13 || mod == 19) {
+        if (mod >= 14 && mod <= 18)
+            ht = 0;
+        else if (mod == 13 || mod == 19)
             ht = 1;
-        } else {
+        else
             ht = ((c >> 3) & 1u) ? 2 : 1;
-        }
         ground_y[c] = (uint8_t)(192 + ht * 4);
     }
-
-    /* Plane 1: 128x26 wrapping terrain & towers (rows 0..25 -> y = 16..223) */
-    for (uint8_t r = 0; r < PGND_MAP_ROWS; r++) {
-        for (uint8_t half = 0; half < 2; half++) {
-            uint8_t base_c = (uint8_t)(half * 64u);
-            for (uint8_t i = 0; i < 64; i++) {
-                uint8_t c = (uint8_t)(base_c + i);
-                bool is_tower = ((c & 31u) == 16u);
-                uint8_t ht = (uint8_t)((ground_y[c] - 192u) >> 2);
-                uint8_t t = 0; /* transparent sky */
-                if (is_tower && r == 10) {
-                    t = 13; /* tower cap at y=96 */
-                } else if (is_tower && r > 10 && r < 22) {
-                    t = 12; /* tower shaft y=104..191 */
-                } else if (is_tower && r == 22) {
-                    t = 14; /* tower base on ground */
-                } else if (r == 22) {
-                    if (ht == 0) t = 6;
-                    else if (ht == 1) t = 7;
-                    else t = 0;
-                } else if (r == 23) {
-                    if (ht == 2) t = 6;
-                    else t = 10;
-                } else if (r == 24) {
-                    t = 10;
-                } else if (r == 25) {
-                    t = 11;
-                }
-                row[i] = t;
-            }
-            xram0_write((uint16_t)(XRAM_MAP_PGND + (uint16_t)r * PGND_MAP_COLS + base_c), row, 64);
-        }
-    }
-    spr_hide_all();
 }
 
 /* ------------------------------------------------------------------ */
@@ -483,8 +428,8 @@ __attribute__((noinline)) void planet_enter(uint8_t world_idx, uint8_t level, ui
     ark_bolt_life = 0;
     prev_joy = 8;
 
-    video_set_mode(VID_MODE_PLANET, p_world);
-    build_planet_maps();
+    video_set_mode(VID_MODE_PLANET, (uint8_t)(BACK_WORLD + p_world));
+    build_ground();
 
     /* Creatures: from the level's band of three kinds, up to the gliders. A SKITTER only on
      * the few planets that have them, and just one. */

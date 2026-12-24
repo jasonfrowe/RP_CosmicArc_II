@@ -183,9 +183,9 @@ def run_emu(script, save_dir=None, seed=42):
         f.write(script)
         path = f.name
     cmd = [str(EMU), str(ROM), "--mute", "--memseed", str(seed), "--script", path]
-    if save_dir:
-        cmd += ["--save-file", str(Path(save_dir) / "voyages.sav")]
-    subprocess.run(cmd, check=True)
+    # Never the player's own voyages, beside the ROM
+    with tempfile.TemporaryDirectory() as own:
+        subprocess.run(cmd + ["--save-file", str(Path(save_dir or own) / "voyages.sav")], check=True)
 
 
 def capture_shots():
@@ -304,7 +304,7 @@ def extract_sprites():
         ("rock_s.png",    12, 12, 0,  "spr_rock_s.png"),
         ("raider.png",    16, 16, 0,  "spr_raider.png"),
         ("raider.png",    16, 16, 2,  "spr_raider_d.png"),
-        ("gunship.png",   20, 20, 0,  "spr_gunship.png"),
+        ("gunship.png",   24, 24, 0,  "spr_gunship.png"),
         ("missile.png",   12, 12, 0,  "spr_missile.png"),
         ("pod.png",       12, 12, 0,  "spr_pod.png"),
         ("cargo.png",     12, 12, 0,  "spr_ore.png"),
@@ -378,7 +378,7 @@ def make_cover():
     blit_rgba(W, H, buf, sw, sh, s, 52, 82)
 
     # TIE-Fighter Raiders & Pirate Heavy Gunship swooping in
-    sw, sh, s = load_frame("gunship.png", 20, 20, 0, 2)
+    sw, sh, s = load_frame("gunship.png", 24, 24, 0, 2)
     blit_rgba(W, H, buf, sw, sh, s, 174, 28)
     sw, sh, s = load_frame("raider.png", 16, 16, 2, 1)
     blit_rgba(W, H, buf, sw, sh, s, 150, 62)

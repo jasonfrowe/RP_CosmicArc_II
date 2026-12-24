@@ -1,4 +1,4 @@
-"""Tests of the rules that need many tries, or some arithmetic: galaxies, encounters, creatures, guns."""
+"""Tests of the rules that need many tries, or some arithmetic: galaxies, encounters, creatures, guns, battles."""
 
 import json
 import shutil
@@ -203,16 +203,22 @@ def no_scramble(rom, out):
     """A new screen is only shown once its maps are filled: the last one's would be drawn in its tiles."""
     from run import play
     bad, base = converted(rom, out)
-    look = "run 1\ndump shown 1\ndump xram:XRAM_MAP_PGND+3200 1\ndump xram:XRAM_MAP_PSKY+1600 1\n"
+    # sector 6 is made VERDA: its colours and the end of its ground, in the sixth of the backdrops
+    back = (Path(rom).parent.parent / "backdrops.bin").read_bytes()[5 * 41984:]
+    want = (4, back[8:24], back[1728:1760])
+    look = "run 1\ndump shown 1\ndump xram:XRAM_BACK_PAL+8 16\ndump xram:XRAM_MAP_GROUND+800 32\n"
     b, d = play(LOAD + PICK[0] + "poke voy.sector 5\npoke g_gx+133 2\npoke voy.planet_miss+5 0\ntap e 15\nexpect mv_mode 1\n"
                 f"tap x 15\ntap q 15\ntap x 15\npress z\n{look * 30}release z\nexpect g_mode {PLANET}\n", rom, out, base)
     bad += b
     if not b:
-        seen = [tuple(x[0] for x in d[1 + i:4 + i]) for i in range(0, 90, 3)]
-        if (4, 11, 5) not in seen:
-            bad.append(f"the planet never came: {seen[-1]}")
-        if any(s == 4 and (g, k) != (11, 5) for s, g, k in seen):
-            bad.append("the planet's planes were on before its maps were filled")
+        seen = [(d[1 + i][0], bytes(d[2 + i]), bytes(d[3 + i])) for i in range(0, 90, 3)]
+        # colours 1 to 4 twinkle, so the look is from the fifth's on
+        seen = [(m, c[2:], g) for m, c, g in seen]
+        want = (want[0], want[1][2:], want[2])
+        if want not in seen:
+            bad.append(f"the planet never came: {seen[-1]}, not {want}")
+        if any(x[0] == 4 and x != want for x in seen):
+            bad.append("the planet's planes were on before its backdrop was in")
     return bad
 
 
@@ -253,7 +259,86 @@ def gunships(rom, out):
     return bad
 
 
+# In a battle of QUICK DEEP SPACE, with nothing in it and nothing to come
+BATTLE = (f"run 20\ntap s 5\ntap s 5\ntap z 60\nexpect g_mode {SPACE}\nrun 90\nexpect s_state 2\npoke voy.energy 100\n"
+          "poke s_raiders_left 0\npoke s_guns_left 0\npoke s_rocks_left 5\npoke s_rock_tm 255\n")
+
+
+def i16(*v):
+    return " ".join(str(b) for b in struct.pack(f"<{len(v)}h", *v))
+
+
+def pirate(kind, hp, x, y):
+    return f"poke pirates {kind} {hp} 0 0 200 {i16(x * FP, y * FP, 0, 0)}\n"
+
+
+def pirates_order(rom, out):
+    """Every raider comes in before the first gunship; and the first only after 200 frames."""
+    from run import play
+    bad, d = play(BATTLE + "poke s_raiders_left 3\npoke s_guns_left 2\n"
+                  + ("dump s_raiders_left 1\ndump s_guns_left 1\npoke voy.energy 100\npoke pirates+0 0\nrun 20\n" * 45), rom, out, out / "o.sav")
+    if bad:
+        return bad
+    left = [(d[i][0], d[i + 1][0]) for i in range(2, len(d) - 1, 2)]
+    if list(dict.fromkeys(left)) != [(3, 2), (2, 2), (1, 2), (0, 2), (0, 1), (0, 0)]:
+        bad.append(f"raiders and gunships still to come: {list(dict.fromkeys(left))}")
+    return bad
+
+
+def pirate_hits(rom, out):
+    """The Ark's laser, a turret, the fighter's guns, a rock and the fighter itself all take one hit. The fighter
+    then has a moment's grace, and a rock that struck something leaves no pieces."""
+    from run import play
+    bad = []
+    at = i16(60 * FP, 60 * FP)
+    rock = f"poke g_arena 1 0 2 0 {i16(60 * 64, 60 * 64, 0, 0)}\n"
+    ways = {"laser": f"poke g_arena+128 20 6 {i16(60, 60)} 0 0\n", "fighter's gun": f"poke g_arena+176 1 20 {at} 0 0 0 0\n",
+            "turret": f"poke g_arena+176 2 20 {at} 0 0 0 0\n", "rock": rock,
+            "fighter": f"poke ft_x {i16(60 * FP)}\npoke ft_y {i16(60 * FP)}\npoke ft_st 1\n"}
+    for name, how in ways.items():
+        b, d = play(BATTLE + pirate(2, 5, 60, 60) + how + "run 2\ndump pirates 2\ndump g_arena 120\ndump ft_teth 1\nrun 10\ndump pirates 2\ndump ft_teth 1\n",
+                    rom, out, out / "h.sav")
+        bad += b
+        if b:
+            continue
+        d = d[1:]  # after the second of BATTLE's looks
+        if list(d[1]) != [2, 4] or list(d[4]) != [2, 4]:
+            bad.append(f"{name}: a gunship's 5 hits became {d[1][1]}, then {d[4][1]}")
+        if any(d[2][::12]):
+            bad.append(f"{name}: rocks about: {list(d[2][::12])}")
+        if name == "fighter" and not (d[3][0] == 72 and 70 <= d[5][0] <= 72):
+            bad.append(f"ramming took the fighter's 96 to {d[3][0]}, then {d[5][0]}")
+    return bad
+
+
+def rock_speed(rom, out):
+    """A large rock reaches the hull in the 7800's time, whichever lane: 188 frames on wave 1, 160 from wave 4."""
+    from run import play
+    bad, lanes = [], set()
+
+    def one(job):
+        wave, seed = job
+        b, d = play(BATTLE + f"poke s_wave {wave}\npoke rng_x {seed * 37 & 255} {seed * 11 & 255} {seed} 1\npoke s_rock_tm 0\nrun 2\npoke s_rock_tm 255\ndump g_arena 2\nrun 140\n"
+                    + "dump voy.energy 1\nrun 4\n" * 16, rom, out, out / f"r{wave}_{seed}.sav")
+        return wave, b, d
+    with ThreadPoolExecutor(4) as pool:
+        for wave, b, d in pool.map(one, [(w, s) for w in (1, 4, 9) for s in range(1, 13)]):
+            bad += b
+            if b:
+                continue
+            d = d[1:]
+            lanes.add(d[1][1])
+            took = next((142 + 4 * i for i, e in enumerate(d[2:]) if e[0] < 100), 0)
+            want = 188 if wave == 1 else 160
+            if d[1][0] != 1 or abs(took - want) > 12:
+                bad.append(f"wave {wave}, lane {d[1][1]}: {took} frames, not {want}")
+    if not bad and len(lanes) < 6:
+        bad.append(f"only lanes {sorted(lanes)}")
+    return bad
+
+
 TESTS = {"galaxies": galaxies, "encounters": encounters, "creatures": creatures, "skitters": skitters,
          "creature_count": creature_count, "no_scramble": no_scramble,
-         "guns": guns, "gunships": gunships}
+         "guns": guns, "gunships": gunships, "pirates_order": pirates_order, "pirate_hits": pirate_hits,
+         "rock_speed": rock_speed}
 PIRATE_XY, FP = 5, 16      # x in pirate_t, and what a pixel is there

@@ -417,7 +417,7 @@ static void draw_chart_marks(void)
 
 static void draw_star_chart(void)
 {
-    video_set_mode(VID_MODE_CHART, 0);
+    video_set_mode(VID_MODE_CHART, video_region());
     chart_bg_clear();
     txt_clear(C_TRANS);
     galaxy_draw_tabs(1);
@@ -482,7 +482,7 @@ static void draw_star_chart(void)
 
 static void draw_closeup_chart(void)
 {
-    video_set_mode(VID_MODE_MENU, 0);
+    video_set_mode(VID_MODE_MENU, video_region());
     txt_clear(C_TRANS);
     galaxy_draw_tabs(2);
 
@@ -572,7 +572,7 @@ static map_action_t perform_warp(uint8_t dest)
     if (mv_mode == MV_CHART) {
         draw_star_chart();
     } else {
-        video_set_mode(VID_MODE_MENU, 0);
+        video_set_mode(VID_MODE_MENU, video_region());
         draw_sector_view();
     }
     return MAP_STAY;
@@ -593,7 +593,7 @@ __attribute__((noinline)) void map_enter_tab(uint8_t tab)
         draw_closeup_chart();
     } else {
         mv_mode = MV_SECTOR;
-        video_set_mode(VID_MODE_MENU, 0);
+        video_set_mode(VID_MODE_MENU, video_region());
         draw_sector_view();
     }
     music_play("ROM:Map.vgm");
@@ -685,7 +685,7 @@ __attribute__((noinline)) map_action_t map_update(void)
             if (hs >= 0 && (uint8_t)hs == g_voy.sector) {
                 mv_mode = MV_SECTOR;
                 sfx_play(SFX_BLIP, SFX_PRI_LOW);
-                video_set_mode(VID_MODE_MENU, 0);
+                video_set_mode(VID_MODE_MENU, video_region());
                 draw_sector_view();
             } else if (hs >= 0 && is_reachable_neighbor((uint8_t)hs)) {
                 return perform_warp((uint8_t)hs);
@@ -699,7 +699,7 @@ __attribute__((noinline)) map_action_t map_update(void)
         } else if (in_pressed & (IN_L1 | IN_B)) {
             mv_mode = MV_SECTOR;
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
-            video_set_mode(VID_MODE_MENU, 0);
+            video_set_mode(VID_MODE_MENU, video_region());
             draw_sector_view();
         }
     } else if (mv_mode == MV_CLOSEUP) {
@@ -713,7 +713,7 @@ __attribute__((noinline)) map_action_t map_update(void)
         } else if (in_pressed & IN_B) {
             mv_mode = MV_SECTOR;
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
-            video_set_mode(VID_MODE_MENU, 0);
+            video_set_mode(VID_MODE_MENU, video_region());
             draw_sector_view();
         }
     }

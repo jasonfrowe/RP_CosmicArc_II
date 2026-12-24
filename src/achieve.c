@@ -128,7 +128,7 @@ static void achieve_draw(void)
 __attribute__((noinline)) void achieve_enter(void)
 {
     ach_check_all();
-    video_set_mode(VID_MODE_MENU, 0);
+    video_set_mode(VID_MODE_MENU, video_region());
     achieve_draw();
 }
 

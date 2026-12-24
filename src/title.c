@@ -58,6 +58,7 @@ static void title_draw_item(uint8_t i)
 {
     uint8_t row = (uint8_t)(16 + i * 2);
     bool sel = (i == title_sel);
+    txt_fill(10, row, 20, sel ? C_PANEL : C_TRANS);
     if (sel) {
         txt_str(10, row, T("> "), C_GOLD, C_PANEL);
         txt_str(12, row, title_items[i], C_WHITE, C_PANEL);
@@ -98,29 +99,26 @@ static void slot_draw_item(uint8_t i)
 
 static void slot_draw_footer(void)
 {
-    txt_fill(0, 26, 40, C_TRANS);
+    txt_fill(0, 25, 40, C_TRANS);
     if (slot_ask == ASK_REPLACE) {
-        txt_center(26, T("REPLACE THIS VOYAGE?  [A] YES   [B] NO"), C_RED, C_FRAME);
+        txt_center(25, T("REPLACE THIS VOYAGE?  [A] YES   [B] NO"), C_RED, C_FRAME);
     } else if (slot_ask == ASK_ERASE) {
-        txt_center(26, T("ERASE THIS SLOT?  [A] YES   [B] NO"), C_RED, C_FRAME);
+        txt_center(25, T("ERASE THIS SLOT?  [A] YES   [B] NO"), C_RED, C_FRAME);
     } else {
-        txt_center(26, T("A:SELECT   B:BACK   X:ERASE SLOT"), C_DIM, C_TRANS);
+        txt_center(25, T("A:SELECT   B:BACK   X:ERASE SLOT"), C_GREY, C_TRANS);
     }
 }
 
 static void title_draw_menu(void)
 {
     txt_clear(C_TRANS);
-    txt_center(3,  T("=================================="), C_CYAN, C_TRANS);
-    txt_center(4,  T("     C O S M I C   A R C   I I    "), C_GOLD, C_PANEL);
-    txt_center(5,  T("   ALPHA RO CLUSTER  -  RP6502    "), C_CYAN, C_TRANS);
-    txt_center(6,  T("=================================="), C_CYAN, C_TRANS);
+    txt_center(7,  T("ALPHA RO CLUSTER"), C_CYAN, C_TRANS); /* the name's in the backdrop */
 
     if (slot_mode == 0) {
         for (uint8_t i = 0; i < TITLE_NITEMS; i++)
             title_draw_item(i);
-        txt_center(25, T("D-PAD/WASD: MOVE    A/Z: FIRE/SELECT"), C_DIM, C_TRANS);
-        txt_center(26, T("B/X/ESC: FIGHTER/BACK   L1/R1(Q/E): TABS"), C_DIM, C_TRANS);
+        txt_center(24, T("D-PAD/WASD: MOVE    A/Z: FIRE/SELECT"), C_GREY, C_TRANS);
+        txt_center(25, T("B/X/ESC: FIGHTER/BACK   L1/R1(Q/E): TABS"), C_GREY, C_TRANS);
         txt_center(28, T("PICOCOMPUTER 6502  -  OPL2 FM AUDIO"), C_TEAL, C_TRANS);
     } else {
         txt_center(15, slot_mode == 1 ? T("SELECT SLOT FOR NEW VOYAGE") : T("SELECT VOYAGE TO CONTINUE"),
@@ -147,7 +145,7 @@ __attribute__((noinline)) void title_enter(void)
     slot_mode = 0;
     slot_ask = ASK_NOTHING;
     title_ticks = 0;
-    video_set_mode(VID_MODE_MENU, 0);
+    video_set_mode(VID_MODE_MENU, BACK_TITLE);
     title_draw_menu();
     music_play("ROM:Title.vgm");
 }
