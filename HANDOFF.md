@@ -1,7 +1,7 @@
 # Handoff: 2026-12-23
 
 ## State
-- **QUIT is on the title** (2026-12-30): the program ends, and a launcher like `../RP6502_Arcade` comes back. Tested in the emulator only; the manual doesn't have it yet.
+- **QUIT is on the title** (2026-12-30): the program ends, and a launcher like `../RP6502_Arcade` comes back. The manual has it too. Released as `V2.1.1`, 2026-12-30. Tested in the emulator only.
 - **2.0 is on `main`** (merged 2026-12-23), so the web player has it. `docs/PORT_2.0.md` was the plan; all of it is done. The
   GitHub release `V2.0` has the ROM from before the faster text screens. 1.0 is `V1.0`.
 - **2.1** is what's on `main` now: all of the below. Its release, `V2.1`, was published 2026-12-23.
