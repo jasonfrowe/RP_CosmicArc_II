@@ -1,0 +1,15 @@
+# QUIT, the title's last line, ends the program. From a voyage it's by way of the pause.
+run 20
+tap s 5
+tap z 60
+expect g_mode 4
+tap p 5
+tap s 5
+tap z 25
+expect g_mode 0
+tap s 5
+tap s 5
+expect title_sel 3
+shot "{out}/quit.png"
+tap z 30
+expect exit 0

@@ -50,6 +50,8 @@ A full port of **Cosmic Arc II** (originally built for the Atari 7800 + AstroCar
 | Previous / Next Page or Tab | `L1` / `R1` | `Q` / `E` (or `[` / `]` / `Tab`) |
 | Pause, and Quit to Title | `START` | `P` |
 
+QUIT, at the end of the title's menu, leaves the game.
+
 ## Building & Running
 
 Requires **LLVM-MOS** (`mos-rp6502-clang`), **CMake 3.28+**, and **Python 3** (standard library only).

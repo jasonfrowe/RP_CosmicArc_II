@@ -1,6 +1,7 @@
 #include <rp6502.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include "achieve.h"
 #include "galaxy.h"
@@ -243,6 +244,9 @@ int main(void)
                 set_mode(GM_PLANET);
                 planet_enter(0, 1, 4, true, 0);
                 break;
+            case TITLE_QUIT: /* back to the monitor, or a launcher */
+                music_stop();
+                exit(0);
             default:
                 break;
             }

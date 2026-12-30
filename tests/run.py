@@ -10,6 +10,7 @@ A test is tests/<name>.txt, an emulator script with a few commands more:
   tap KEY [N]         press it, two frames, let go, and run N frames (default 10); pad:a is the gamepad's A
   expect NAME B...    the variable's bytes must be these; NAME may be voy.FIELD, a field of the voyage
   poke voy.FIELD B... set one
+  expect exit N       the program must have ended, with that code
   moves NAME N F      its N bytes must change within F frames
   repeat N ... end    the lines between, N times
 
@@ -68,6 +69,9 @@ def compile_script(text):
     script, checks = [], []
     for ln in expand(text.splitlines()):
         word, *rest = ln.split()
+        if ln.startswith("expect exit "):
+            script.append(ln)
+            continue
         if word in ("expect", "moves", "poke", "dump"):
             rest[0] = variable(rest[0])
         if word == "expect":

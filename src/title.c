@@ -43,9 +43,10 @@ static save_info_t slot_info[SAVE_SLOTS];
 static const char title_items[][17] = {
     "VOYAGES",
     "QUICK DEEP SPACE",
-    "QUICK PLANET RUN"
+    "QUICK PLANET RUN",
+    "QUIT"
 };
-#define TITLE_NITEMS 3
+#define TITLE_NITEMS 4
 
 static void probe_all_slots(void)
 {
@@ -186,6 +187,8 @@ __attribute__((noinline)) title_action_t title_update(void)
             } else if (title_sel == 2) {
                 voy_new(0xCA200002u ^ ((uint32_t)title_ticks << 8));
                 return TITLE_QUICK_PLANET;
+            } else {
+                return TITLE_QUIT;
             }
         }
     } else {

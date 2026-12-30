@@ -122,7 +122,7 @@ def encounters(rom, out):
     return bad
 
 
-QUICK = "run 20\ntap w 5\ntap z {wait}\n" + f"expect g_mode {PLANET}\n"
+QUICK = "run 20\ntap w 5\ntap w 5\ntap z {wait}\n" + f"expect g_mode {PLANET}\n"
 
 
 def creatures(rom, out):
