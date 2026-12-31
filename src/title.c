@@ -116,7 +116,7 @@ static void title_draw_menu(void)
         for (uint8_t i = 0; i < TITLE_NITEMS; i++)
             title_draw_item(i);
         txt_center(24, T("D-PAD/WASD: MOVE    A/Z: FIRE/SELECT"), C_GREY, C_TRANS);
-        txt_center(25, T("B/X/ESC: FIGHTER/BACK   L1/R1(Q/E): TABS"), C_GREY, C_TRANS);
+        txt_center(25, T("X: FIGHTER   B/ESC: BACK   L1/R1: TABS"), C_GREY, C_TRANS);
         txt_center(26, T("START/P: PAUSE"), C_GREY, C_TRANS);
         txt_center(28, T("PICOCOMPUTER 6502  -  OPL2 FM AUDIO"), C_TEAL, C_TRANS);
     } else {
@@ -171,6 +171,12 @@ __attribute__((noinline)) title_action_t title_update(void)
         } else if (in_pressed & IN_DOWN) {
             uint8_t old = title_sel;
             title_sel = (uint8_t)((title_sel + 1) % TITLE_NITEMS);
+            sfx_play(SFX_BLIP, SFX_PRI_LOW);
+            title_draw_item(old);
+            title_draw_item(title_sel);
+        } else if (in_pressed & IN_B) { /* it only points there: nobody leaves by accident */
+            uint8_t old = title_sel;
+            title_sel = TITLE_NITEMS - 1;
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
             title_draw_item(old);
             title_draw_item(title_sel);

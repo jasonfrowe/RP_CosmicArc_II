@@ -1,7 +1,7 @@
 # Handoff: 2026-12-23
 
 ## State
-- **QUIT is on the title** (2026-12-30): the program ends, and a launcher like `../RP6502_Arcade` comes back. The manual has it too. Released as `V2.1.1`, 2026-12-30. Tested in the emulator only.
+- Same controls as the other games (2026-12-30, for V2.2; the user approved it on hardware): Start pauses, with RESUME and TITLE SCREEN; B or Esc goes back, and on the title only points at QUIT, the last line; Start goes on whatever is chosen; View and Xbox do nothing. Y no longer copies X. SDK 0.47. The manual has the new names.
 - **2.0 is on `main`** (merged 2026-12-23), so the web player has it. `docs/PORT_2.0.md` was the plan; all of it is done. The
   GitHub release `V2.0` has the ROM from before the faster text screens. 1.0 is `V1.0`.
 - **2.1** is what's on `main` now: all of the below. Its release, `V2.1`, was published 2026-12-23.
@@ -21,7 +21,7 @@
   like the story pictures', a saucer for the fighter and shuttle, and rocks that tumble, all rendered by `gen_art.py`; painted backdrops for space, each region and
   each world; the title's name drawn, not typed. XRAM is full. The user has
   tried the first of it on hardware (before the new ships): much nicer, and no slowdowns.
-- A pause (START) with QUIT TO TITLE, instead of B on the map; a bomber of its own shape and colours; a new tractor
+- A pause (START) with TITLE SCREEN, instead of B on the map; a bomber of its own shape and colours; a new tractor
   beam, light from the Ark's bay for the ladder, and a bubble for what the shuttle carries.
 - New music: nine tunes (Port, Story, Harsh for RUBRA/UMBRA/TOXIS, and Lost are new) from `tools/songs.py`. It was made by
   numbers, never heard by its maker: the user's ear has the last word. The title has one VOYAGES item instead of NEW and CONTINUE.

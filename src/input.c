@@ -1,5 +1,6 @@
 #include <rp6502.h>
 #include "hidkeys.h"
+#include "game.h"
 #include "input.h"
 #include "xram.h"
 
@@ -25,7 +26,6 @@ static const struct {
     {HID_KEY_SPACE,         IN_A},
     {HID_KEY_ENTER,         IN_A},
     {HID_KEY_X,             IN_B},
-    {HID_KEY_ESCAPE,        IN_B},
     {HID_KEY_BACKSPACE,     IN_B},
     {HID_KEY_C,             IN_X},
     {HID_KEY_K,             IN_X},
@@ -45,13 +45,10 @@ static const struct {
 } padmap[] = {
     {2, GAMEPAD_BTN0_A,      IN_A},
     {2, GAMEPAD_BTN0_B,      IN_B},
-    {2, GAMEPAD_BTN0_C,      IN_X},
     {2, GAMEPAD_BTN0_X,      IN_X},
-    {2, GAMEPAD_BTN0_Y,      IN_X},
     {2, GAMEPAD_BTN0_L1,     IN_L1},
     {2, GAMEPAD_BTN0_R1,     IN_R1},
     {3, GAMEPAD_BTN1_START,  IN_START},
-    {3, GAMEPAD_BTN1_SELECT, IN_SELECT},
 };
 
 void input_init(void)
@@ -72,6 +69,9 @@ void input_update(void)
             if (KEYBOARD_PRESSED(kb.keys, keymap[i].key))
                 held |= keymap[i].bits;
         }
+        /* Esc is the pause where there is fighting, and the way back on the pages */
+        if (KEYBOARD_PRESSED(kb.keys, HID_KEY_ESCAPE))
+            held |= g_mode == GM_SPACE || g_mode == GM_PLANET ? IN_START : IN_B;
     }
 
     uint8_t pad[4];

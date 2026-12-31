@@ -9,11 +9,11 @@
 #define IN_RIGHT  0x0008u
 #define IN_A      0x0010u /* Confirm / Primary (Gamepad A, Z/Enter/Space) */
 #define IN_B      0x0020u /* Cancel / Back     (Gamepad B, X/Esc/Bksp)    */
-#define IN_X      0x0040u /* Secondary Action  (Gamepad X/Y/C, C/K)       */
+#define IN_X      0x0040u /* Secondary Action  (Gamepad X, C/K)           */
 #define IN_L1     0x0080u /* Prev Page / Tab   (Gamepad L1, Q/[)          */
 #define IN_R1     0x0100u /* Next Page / Tab   (Gamepad R1, E/]/Tab)      */
-#define IN_START  0x0200u /* Start / Menu      (Gamepad START, P)         */
-#define IN_SELECT 0x0400u /* Select / Aux      (Gamepad SELECT, Del)      */
+#define IN_START  0x0200u /* Start / Menu      (Gamepad START, P, and Esc in a fight) */
+#define IN_SELECT 0x0400u /* Select / Aux      (Del)                      */
 
 /* Gameplay aliases */
 #define IN_FIRE   IN_A

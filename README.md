@@ -46,9 +46,9 @@ A full port of **Cosmic Arc II** (originally built for the Atari 7800 + AstroCar
 | Move / Aim / Navigate | D-Pad / Stick | Arrow Keys or `WASD` |
 | Confirm / Fire / Tractor Beam | `A` | `Z`, `J`, `Space`, or `Enter` |
 | Back / Undock / Fighter / Drop Cargo | `B` | `X`, `Esc`, or `Backspace` |
-| Secondary (Keep Specimen / Erase Slot) | `X` / `Y` | `C` or `K` |
+| Secondary (Keep Specimen / Erase Slot) | `X` | `C` or `K` |
 | Previous / Next Page or Tab | `L1` / `R1` | `Q` / `E` (or `[` / `]` / `Tab`) |
-| Pause, and Quit to Title | `START` | `P` |
+| Pause: a menu, with the title screen | `START` | `P`, and `Esc` in a fight |
 
 QUIT, at the end of the title's menu, leaves the game.
 

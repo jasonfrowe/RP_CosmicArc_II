@@ -13,7 +13,7 @@ static bool over_msg, quit_sel;
 
 static void draw_choice(bool quit)
 {
-    const char *s = quit ? "QUIT TO TITLE" : "RESUME";
+    const char *s = quit ? "TITLE SCREEN" : "RESUME";
     bool sel = quit == quit_sel;
     if (over_msg) {
         msg_choice((uint8_t)(1 + quit), s, sel ? C_WHITE : C_GREY, sel);

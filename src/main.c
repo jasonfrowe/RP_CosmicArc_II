@@ -162,7 +162,7 @@ static void pause_open(void)
 {
     bool action = g_mode == GM_SPACE || g_mode == GM_PLANET;
     paused = true;
-    pause_enter(action, quick_run ? "" : action ? "QUITTING LOSES THIS TRIP" : "QUITTING SAVES THE GAME");
+    pause_enter(action, quick_run ? "" : action ? "LEAVING LOSES THIS TRIP" : "LEAVING SAVES THE GAME");
 }
 
 static void pause_step(void)
