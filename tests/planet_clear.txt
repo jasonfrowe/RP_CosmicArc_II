@@ -1,7 +1,6 @@
 # The Ark leaves a planet by itself once everything's aboard, crates too, and not after the klaxon.
 run 20
 tap w 5
-tap w 5
 tap z 120
 expect g_mode 5
 # all caught, and the second crate on its way in: but the first is still out there

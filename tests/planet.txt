@@ -1,7 +1,6 @@
 # QUICK PLANET RUN: launch the shuttle, fly, use the beam, leave.
 run 20
 tap w 5
-tap w 5
 tap z 120
 expect g_mode 5
 shot "{out}/orbit.png"

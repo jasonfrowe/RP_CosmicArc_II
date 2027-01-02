@@ -1,4 +1,4 @@
-# QUIT, the title's last line, ends the program. From a voyage it's by way of the pause.
+# QUIT, the title's last line, ends the program. It's there only from a launcher. From a voyage it's by way of the pause.
 run 20
 tap s 5
 tap z 60
@@ -7,7 +7,15 @@ tap p 5
 tap s 5
 tap z 25
 expect g_mode 0
+expect title_sel 1
 tap s 5
+tap s 5
+expect title_sel 0
+tap w 5
+expect title_sel 2
+shot "{out}/alone.png"
+# As if a launcher had started it
+poke title_nitems 4
 tap s 5
 expect title_sel 3
 shot "{out}/quit.png"

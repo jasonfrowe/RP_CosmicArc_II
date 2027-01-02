@@ -46,7 +46,8 @@ static const char title_items[][17] = {
     "QUICK PLANET RUN",
     "QUIT"
 };
-#define TITLE_NITEMS 4
+/* QUIT is there only if a launcher started us: without one, exit() stops a MiSTer, a Pocket, RetroArch or a web page for good */
+static uint8_t title_nitems;
 
 static void probe_all_slots(void)
 {
@@ -113,7 +114,7 @@ static void title_draw_menu(void)
     txt_center(7,  T("ALPHA RO CLUSTER"), C_CYAN, C_TRANS); /* the name's in the backdrop */
 
     if (!slot_mode) {
-        for (uint8_t i = 0; i < TITLE_NITEMS; i++)
+        for (uint8_t i = 0; i < title_nitems; i++)
             title_draw_item(i);
         txt_center(24, T("D-PAD/WASD: MOVE    A/Z: FIRE/SELECT"), C_GREY, C_TRANS);
         txt_center(25, T("X: FIGHTER   B/ESC: BACK   L1/R1: TABS"), C_GREY, C_TRANS);
@@ -140,6 +141,7 @@ static title_action_t start_voyage(void)
 
 __attribute__((noinline)) void title_enter(void)
 {
+    title_nitems = ria_attr_get(RIA_ATTR_LAUNCHER) > 0 ? 4 : 3;
     slot_mode = false;
     slot_ask = false;
     title_ticks = 0;
@@ -164,19 +166,19 @@ __attribute__((noinline)) title_action_t title_update(void)
     if (!slot_mode) {
         if (in_pressed & IN_UP) {
             uint8_t old = title_sel;
-            title_sel = (title_sel == 0) ? (TITLE_NITEMS - 1) : (uint8_t)(title_sel - 1);
+            title_sel = (title_sel == 0) ? (title_nitems - 1) : (uint8_t)(title_sel - 1);
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
             title_draw_item(old);
             title_draw_item(title_sel);
         } else if (in_pressed & IN_DOWN) {
             uint8_t old = title_sel;
-            title_sel = (uint8_t)((title_sel + 1) % TITLE_NITEMS);
+            title_sel = (uint8_t)((title_sel + 1) % title_nitems);
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
             title_draw_item(old);
             title_draw_item(title_sel);
-        } else if (in_pressed & IN_B) { /* it only points there: nobody leaves by accident */
+        } else if ((in_pressed & IN_B) && title_nitems == 4) { /* it only points there: nobody leaves by accident */
             uint8_t old = title_sel;
-            title_sel = TITLE_NITEMS - 1;
+            title_sel = title_nitems - 1;
             sfx_play(SFX_BLIP, SFX_PRI_LOW);
             title_draw_item(old);
             title_draw_item(title_sel);

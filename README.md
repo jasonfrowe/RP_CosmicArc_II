@@ -50,7 +50,7 @@ A full port of **Cosmic Arc II** (originally built for the Atari 7800 + AstroCar
 | Previous / Next Page or Tab | `L1` / `R1` | `Q` / `E` (or `[` / `]` / `Tab`) |
 | Pause: a menu, with the title screen | `START` | `P`, and `Esc` in a fight |
 
-QUIT, at the end of the title's menu, leaves the game.
+Started from a launcher, such as the [Arcade](https://github.com/jasonfrowe/RP6502_Arcade), the title's menu ends with QUIT, which goes back to it.
 
 ## Building & Running
 
